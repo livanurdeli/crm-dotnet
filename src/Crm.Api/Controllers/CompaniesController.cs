@@ -1,99 +1,90 @@
-using Crm.Api.Models;                           // Company sınıfını kullanabilmek için
-using Microsoft.AspNetCore.Mvc;                 // ControllerBase, [HttpGet] vb. attribute'lar buradan gelir
+using Crm.Api.Data;                             // CrmDbContext
+using Crm.Api.Models;                           // Company
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;            // ToListAsync, FindAsync, ExecuteDeleteAsync gibi async metotlar
 
 namespace Crm.Api.Controllers;
 
-[ApiController]                                 // Otomatik model doğrulama, [FromBody] çıkarımı ve 400 cevapları sağlar
-[Route("api/companies")]                        // Bu controller'daki tüm endpoint'ler /api/companies altında
-public class CompaniesController : ControllerBase   // ControllerBase: View'sız (sadece API) controller temel sınıfı
+[ApiController]
+[Route("api/companies")]
+// ADIM 2: static liste gitti. DbContext'i constructor'dan istiyoruz (Dependency Injection).
+// DbContext "Scoped" kaydedilir: her HTTP isteği kendi DbContext örneğini alır, istek bitince atılır.
+// Bu sayede eşzamanlı istekler birbirini bozmaz; eşzamanlılığı veritabanı yönetir.
+public class CompaniesController(CrmDbContext db) : ControllerBase
 {
-    // ADIM 1: Veriler bellekte, static bir listede duruyor.
-    // static = tüm isteklerde aynı liste paylaşılır (controller her istekte yeniden oluşturulur, liste oluşturulmaz).
-    // DİKKAT: Uygulama kapanınca veriler kaybolur ve List<T> thread-safe değildir (bkz. "Düşün" sorusu).
-    private static readonly List<Company> Companies = new();
-    private static int _nextId = 1;             // Sıradaki Id; veritabanındaki "auto increment"in taklidi
-    private static readonly Lock Sync = new();  // Aynı anda gelen istekler listeyi bozmasın diye kilit (C# 13+ Lock tipi)
-
-    // GET /api/companies  → tüm firmaları listeler
+    // GET /api/companies
     [HttpGet]
-    public ActionResult<IEnumerable<Company>> GetAll()
+    public async Task<ActionResult<List<Company>>> GetAll(CancellationToken ct)  // ct: istemci bağlantıyı keserse sorgu iptal edilir
     {
-        lock (Sync)                             // Okurken başka bir istek listeyi değiştirmesin
-        {
-            return Ok(Companies.ToList());      // 200 OK + listenin kopyası (kilit dışına canlı liste sızmasın)
-        }
+        var companies = await db.Companies
+            .AsNoTracking()                     // Sadece okuyacağız; değişiklik izlemeye gerek yok (daha hızlı)
+            .OrderBy(c => c.Id)                 // SQL: ORDER BY id — sırasız sonuç vermemek için
+            .ToListAsync(ct);                   // Sorgu ASIL burada çalışır; await = beklerken thread başka işe döner
+        return Ok(companies);                   // 200
     }
 
-    // GET /api/companies/5  → tek firma getirir
-    [HttpGet("{id:int}")]                       // {id:int} = route parametresi, sadece tam sayıyla eşleşir
-    public ActionResult<Company> GetById(int id)  // id, URL'den otomatik bağlanır (model binding)
+    // GET /api/companies/5
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<Company>> GetById(int id, CancellationToken ct)
     {
-        lock (Sync)
-        {
-            var company = Companies.FirstOrDefault(c => c.Id == id);   // Bulamazsa null döner
-            if (company is null)
-                return NotFound();              // 404 Not Found
-            return Ok(company);                 // 200 OK + firma
-        }
+        var company = await db.Companies.FindAsync([id], ct);  // PK ile arama; önce bellekteki izlenen nesnelere bakar
+        if (company is null)
+            return NotFound();                  // 404
+        return Ok(company);                     // 200
     }
 
-    // POST /api/companies  → yeni firma oluşturur
+    // POST /api/companies
     [HttpPost]
-    public ActionResult<Company> Create(Company input)   // [ApiController] sayesinde gövde (JSON) otomatik okunur
+    public async Task<ActionResult<Company>> Create(Company input, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(input.Name))       // Basit doğrulama; Adım 4'te FluentValidation'a geçeceğiz
-            return BadRequest("Name zorunludur.");      // 400 Bad Request
+        if (string.IsNullOrWhiteSpace(input.Name))
+            return BadRequest("Name zorunludur.");  // 400
 
-        var company = new Company               // İstemcinin gönderdiği Id/CreatedAt'e güvenmiyoruz, kendimiz atıyoruz
+        var company = new Company
         {
             Name = input.Name.Trim(),
             Industry = input.Industry,
             Phone = input.Phone,
-            CreatedAt = DateTime.UtcNow         // Zamanı hep UTC tut, gösterirken yerel saate çevir
+            CreatedAt = DateTime.UtcNow         // Npgsql, UTC olmayan DateTime'ı timestamptz kolonuna yazmayı reddeder
         };
 
-        lock (Sync)
-        {
-            company.Id = _nextId++;             // Id ata ve sayacı artır (kilit içinde, iki istek aynı Id'yi almasın)
-            Companies.Add(company);
-        }
+        db.Companies.Add(company);              // Henüz SQL çalışmaz; sadece "eklenecek" olarak işaretlenir
+        await db.SaveChangesAsync(ct);          // INSERT burada çalışır; veritabanının ürettiği Id company.Id'ye yazılır
 
-        // 201 Created + Location başlığı (/api/companies/{id}) + oluşturulan kayıt
-        return CreatedAtAction(nameof(GetById), new { id = company.Id }, company);
+        return CreatedAtAction(nameof(GetById), new { id = company.Id }, company);  // 201 + Location
     }
 
-    // PUT /api/companies/5  → firmayı tamamen günceller
+    // PUT /api/companies/5
     [HttpPut("{id:int}")]
-    public IActionResult Update(int id, Company input)
+    public async Task<IActionResult> Update(int id, Company input, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(input.Name))
             return BadRequest("Name zorunludur.");
 
-        lock (Sync)
-        {
-            var company = Companies.FirstOrDefault(c => c.Id == id);
-            if (company is null)
-                return NotFound();              // Güncellenecek kayıt yoksa 404
+        var company = await db.Companies.FindAsync([id], ct);  // İzlenen (tracked) nesne olarak yüklenir
+        if (company is null)
+            return NotFound();
 
-            company.Name = input.Name.Trim();   // Sadece değişebilir alanları güncelliyoruz (Id ve CreatedAt sabit)
-            company.Industry = input.Industry;
-            company.Phone = input.Phone;
-        }
+        company.Name = input.Name.Trim();       // Değişiklikleri nesneye yapıyoruz;
+        company.Industry = input.Industry;      // change tracker hangi alanların değiştiğini fark eder
+        company.Phone = input.Phone;
 
-        return NoContent();                     // 204 No Content: başarılı ama gövde yok
+        await db.SaveChangesAsync(ct);          // Sadece değişen kolonlar için UPDATE ... SET çalışır
+        return NoContent();                     // 204
     }
 
-    // DELETE /api/companies/5  → firmayı siler
+    // DELETE /api/companies/5
     [HttpDelete("{id:int}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        lock (Sync)
-        {
-            var removed = Companies.RemoveAll(c => c.Id == id);   // Silinen eleman sayısını döner
-            if (removed == 0)
-                return NotFound();              // Silinecek bir şey yoksa 404
-        }
+        // ExecuteDeleteAsync (EF Core 7+): nesneyi önce yüklemeden doğrudan
+        // "DELETE FROM companies WHERE id = @id" çalıştırır ve silinen satır sayısını döner.
+        var deleted = await db.Companies
+            .Where(c => c.Id == id)
+            .ExecuteDeleteAsync(ct);
 
-        return NoContent();                     // 204 No Content
+        if (deleted == 0)
+            return NotFound();                  // 404
+        return NoContent();                     // 204
     }
 }

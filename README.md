@@ -31,3 +31,20 @@ dotnet run --project src/Crm.Api                  # http://localhost:5018
 ## Veritabanına bağlanma (DBeaver / pgAdmin)
 
 Host `localhost`, Port `5433`, Database `crm`, User `crm`, Password `.env` içindeki değer.
+
+## SQL çalışmaları
+
+```bash
+docker exec -i crm_postgres psql -U crm -d crm < sql/01-temel-sql.sql
+```
+
+## Adım notları
+
+**Adım 1 — Neden `static List` yetmez?** Veriler süreç belleğinde durur; uygulama kapanınca kaybolur.
+`List<T>` thread-safe değildir: aynı anda gelen iki POST aynı Id'yi alabilir veya listeyi bozabilir
+(bu yüzden `lock` kullandık). Ayrıca birden fazla sunucu çalıştırınca her birinin listesi ayrı olur.
+
+**Adım 2 — Migration ne yapar?** `migrations add`, modeldeki değişikliği (snapshot ile karşılaştırarak)
+`Up()`/`Down()` metotlarına çevirir. `database update`, henüz uygulanmamış migration'ları sırayla çalıştırır
+ve `__EFMigrationsHistory` tablosuna yazar. Connection string şifre içerdiği için User Secrets'tadır
+(`~/.microsoft/usersecrets/crm-api-7c3f1b2e/secrets.json`, repo dışında).

@@ -1,30 +1,49 @@
-using Scalar.AspNetCore;                        // MapScalarApiReference() için
+using Crm.Api.Data;                             // CrmDbContext
+using Microsoft.EntityFrameworkCore;            // UseNpgsql
+using Scalar.AspNetCore;
 
 // ---------- 1) BUILDER: Uygulamayı yapılandırma aşaması ----------
-// CreateBuilder; appsettings.json, ortam değişkenleri, loglama ve Kestrel web sunucusunu hazırlar.
+// CreateBuilder yapılandırmayı şu sırayla okur (sonraki öncekini ezer):
+// appsettings.json → appsettings.{Ortam}.json → User Secrets (sadece Development) → ortam değişkenleri → komut satırı
 var builder = WebApplication.CreateBuilder(args);
 
-// ---------- 2) SERVİS KAYDI (Dependency Injection container'ı) ----------
-// Burada eklenen servisler uygulama boyunca "istenince verilecek" nesnelerdir.
-builder.Services.AddControllers();              // Controller sınıflarını bulur, JSON serileştirmeyi ekler
-builder.Services.AddOpenApi();                  // OpenAPI (Swagger) dokümanı üretimini ekler
+// ---------- 2) SERVİS KAYDI ----------
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 
-// ---------- 3) BUILD: Servisler kilitlenir, uygulama nesnesi oluşur ----------
+// Connection string'i yapılandırmadan oku. Şifre içerdiği için appsettings'e DEĞİL, User Secrets'a konur:
+//   dotnet user-secrets set "ConnectionStrings:Crm" "Host=...;Password=..." --project src/Crm.Api
+var connectionString = builder.Configuration.GetConnectionString("Crm")
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:Crm bulunamadı. README'deki 'dotnet user-secrets set' adımını uygula.");
+
+// DbContext'i DI container'a "Scoped" (istek başına bir örnek) olarak kaydet ve PostgreSQL kullanacağını söyle.
+builder.Services.AddDbContext<CrmDbContext>(options =>
+{
+    options.UseNpgsql(connectionString);
+
+    if (builder.Environment.IsDevelopment())
+    {
+        // Logda SQL parametrelerinin GERÇEK değerlerini gösterir (varsayılan: '?').
+        // Hassas veri içerebileceği için sadece geliştirmede açılır.
+        options.EnableSensitiveDataLogging();
+        options.EnableDetailedErrors();         // Hata mesajlarında hangi kolon/değer olduğunu daha ayrıntılı yazar
+    }
+});
+
+// ---------- 3) BUILD ----------
 var app = builder.Build();
 
-// ---------- 4) MIDDLEWARE PIPELINE: Her HTTP isteği bu sırayla geçer ----------
-// Sıra önemlidir! İstek yukarıdan aşağı, cevap aşağıdan yukarı akar.
-if (app.Environment.IsDevelopment())            // Sadece geliştirme ortamında dokümantasyonu aç
+// ---------- 4) MIDDLEWARE PIPELINE ----------
+if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();                           // /openapi/v1.json adresinde OpenAPI dokümanı
-    app.MapScalarApiReference();                // /scalar adresinde etkileşimli API dokümantasyonu
+    app.MapOpenApi();                           // /openapi/v1.json
+    app.MapScalarApiReference();                // /scalar
 }
 
-app.UseHttpsRedirection();                      // http isteklerini https'e yönlendirir (https profiliyle çalışırken)
+app.UseHttpsRedirection();
+app.UseAuthorization();
+app.MapControllers();
 
-app.UseAuthorization();                         // [Authorize] attribute'larını işler (Adım 6'da kullanacağız)
-
-app.MapControllers();                           // Controller'lardaki [Route]/[HttpGet] tanımlarını endpoint olarak ekler
-
-// ---------- 5) RUN: Sunucu başlar ve istekleri dinler (uygulama kapanana kadar burada bekler) ----------
+// ---------- 5) RUN ----------
 app.Run();
