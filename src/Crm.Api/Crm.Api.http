@@ -1,6 +1,46 @@
-@Crm.Api_HostAddress = http://localhost:5018
+# Crm.Api.http — Endpoint'leri editörden test etmek için.
+# VS Code'da "REST Client" eklentisiyle her isteğin üstündeki "Send Request"e tıkla.
+# Önce uygulamayı çalıştır:  dotnet run --project src/Crm.Api
 
-GET {{Crm.Api_HostAddress}}/weatherforecast/
+@baseUrl = http://localhost:5018
+
+### 1) Tüm firmaları listele  → 200
+GET {{baseUrl}}/api/companies
 Accept: application/json
 
-###
+### 2) Yeni firma oluştur  → 201 + Location başlığı
+POST {{baseUrl}}/api/companies
+Content-Type: application/json
+
+{
+  "name": "Ege Tekstil A.Ş.",
+  "industry": "Tekstil",
+  "phone": "+90 232 555 00 00"
+}
+
+### 3) Id ile firma getir  → 200 (yoksa 404)
+GET {{baseUrl}}/api/companies/1
+
+### 4) Firmayı güncelle  → 204
+PUT {{baseUrl}}/api/companies/1
+Content-Type: application/json
+
+{
+  "name": "Ege Tekstil Sanayi A.Ş.",
+  "industry": "Tekstil",
+  "phone": "+90 232 555 00 01"
+}
+
+### 5) Firmayı sil  → 204
+DELETE {{baseUrl}}/api/companies/1
+
+### 6) Olmayan firma  → 404
+GET {{baseUrl}}/api/companies/9999
+
+### 7) Adı boş firma  → 400
+POST {{baseUrl}}/api/companies
+Content-Type: application/json
+
+{
+  "name": ""
+}
