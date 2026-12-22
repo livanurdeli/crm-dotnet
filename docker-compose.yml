@@ -1,0 +1,25 @@
+# docker-compose.yml — Geliştirme ortamı için gereken servisler.
+# Çalıştırmak için:  docker compose up -d      Durdurmak için:  docker compose down
+# Şifre .env dosyasından okunur (.env git'e girmez, örneği .env.example içinde).
+
+services:                                   # Ayağa kaldırılacak container'ların listesi
+  postgres:                                 # Servisin adı (diğer container'lar bu adla erişir)
+    image: postgres:17-alpine               # Resmi PostgreSQL 17 imajı; alpine = küçük boyutlu Linux tabanı
+    container_name: crm_postgres            # Container'a sabit isim veriyoruz (docker ps'te böyle görünür)
+    restart: unless-stopped                 # Docker yeniden başlarsa container da kendiliğinden başlar
+    environment:                            # Container içine verilen ortam değişkenleri
+      POSTGRES_DB: crm                      # İlk açılışta otomatik oluşturulacak veritabanının adı
+      POSTGRES_USER: crm                    # Veritabanı kullanıcı adı
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasinda POSTGRES_PASSWORD tanimli olmali}  # Şifre .env'den gelir; yoksa compose hata verir
+    ports:
+      - "5433:5432"                         # Bilgisayarın 5433 portu -> container'ın 5432 portu (5432 başka projede dolu)
+    volumes:
+      - crm_pgdata:/var/lib/postgresql/data # Veriler bu volume'da saklanır; container silinse de veri kaybolmaz
+    healthcheck:                            # Docker'ın "veritabanı hazır mı?" diye düzenli kontrolü
+      test: ["CMD-SHELL", "pg_isready -U crm -d crm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  crm_pgdata:                               # Yukarıda kullanılan isimli volume'un tanımı
