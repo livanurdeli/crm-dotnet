@@ -1,0 +1,20 @@
+# Docker build context'ine GİRMEYECEKLER: hem build hızlanır hem gizli/yerel dosyalar imaja sızmaz
+**/bin/
+**/obj/
+**/logs/
+**/App_Data/
+**/TestResults/
+**/coverage-report/
+**/*.user
+**/.vs/
+**/.vscode/
+**/.idea/
+.git/
+.github/
+.env
+tests/
+crm-web/
+sql/
+docs/
+deploy/
+*.md

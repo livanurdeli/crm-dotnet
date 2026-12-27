@@ -1,0 +1,85 @@
+# CI/CD (Adım 16)
+#  - Her push ve pull request: derle + tüm testler (unit + integration; integration testleri Docker'da PostgreSQL açar,
+#    GitHub'ın ubuntu runner'larında Docker hazır gelir) + kapsam raporu artefakt olarak.
+#  - main'e push: testler geçtiyse Docker imajı → GitHub Container Registry (ghcr.io/<sahip>/<repo>/crm-api)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:                       # Aynı dala art arda push: eski çalışma iptal, sadece sonuncusu
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json      # Yereldeki SDK sürümüyle aynı
+
+      - name: NuGet önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - run: dotnet restore Crm.slnx
+      - run: dotnet build Crm.slnx --no-restore -c Release -warnaserror
+
+      - name: Testler (+ kapsam)
+        run: >
+          dotnet test Crm.slnx --no-build -c Release
+          --settings coverlet.runsettings --collect:"XPlat Code Coverage"
+          --results-directory TestResults --logger "trx;LogFilePrefix=test"
+
+      - name: Test sonuçları ve kapsam
+        if: always()                       # Testler kırılsa da sonuçları yükle (neyin kırıldığını görmek için)
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/
+
+  docker:
+    needs: build-test                      # Testler geçmeden imaj üretme
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                      # ghcr.io'ya yazma izni (GITHUB_TOKEN ile, ayrı şifre gerekmez)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3  # arm64 imajı da üretmek için (Raspberry Pi, ARM VPS, Apple Silicon)
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/crm-api
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
