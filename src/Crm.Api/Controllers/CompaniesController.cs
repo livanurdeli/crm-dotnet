@@ -1,90 +1,79 @@
-using Crm.Api.Data;                             // CrmDbContext
-using Crm.Api.Models;                           // Company
+using Crm.Application.Common.Paging;
+using Crm.Api.Common.Results;
+using Crm.Api.Common.Security;
+using Crm.Application.Common.Ownership;
+using Crm.Application.Companies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;            // ToListAsync, FindAsync, ExecuteDeleteAsync gibi async metotlar
 
 namespace Crm.Api.Controllers;
 
+// Controller'ın TEK işi HTTP: isteği al, Application'a ilet, Result'ı durum koduna çevir. İş mantığı burada yok.
+// - Giriş zorunlu: fallback policy (bkz. SecurityExtensions). Token yoksa 401.
+// - Doğrulama: FluentValidationFilter action'dan önce çalışır (400).
+// - Kim neyi görür: serviste (liste filtrelenir, başkasının kaydı 403).
 [ApiController]
 [Route("api/companies")]
-// ADIM 2: static liste gitti. DbContext'i constructor'dan istiyoruz (Dependency Injection).
-// DbContext "Scoped" kaydedilir: her HTTP isteği kendi DbContext örneğini alır, istek bitince atılır.
-// Bu sayede eşzamanlı istekler birbirini bozmaz; eşzamanlılığı veritabanı yönetir.
-public class CompaniesController(CrmDbContext db) : ControllerBase
+public class CompaniesController(ICompanyService companies) : ControllerBase
 {
-    // GET /api/companies
+    // GET /api/companies?search=&industry=&ownerId=&createdFrom=&createdTo=&sort=-createdAt&page=1&pageSize=20
+    // Görebildiğin firmalar, kişi ve açık fırsat sayılarıyla; sayfalı (PagedResult)
     [HttpGet]
-    public async Task<ActionResult<List<Company>>> GetAll(CancellationToken ct)  // ct: istemci bağlantıyı keserse sorgu iptal edilir
+    public async Task<PagedResult<CompanyListItemResponse>> GetPage([FromQuery] CompanyListQuery query, CancellationToken ct)
+        => await companies.GetPageAsync(query, ct);
+
+    // GET /api/companies/feed?cursor=...&pageSize=50 — keyset (cursor) pagination: en yeniler önce, sonsuz kaydırma için
+    [HttpGet("feed")]
+    public async Task<CursorPage<CompanyListItemResponse>> GetFeed([FromQuery] CompanyFeedQuery query, CancellationToken ct)
+        => await companies.GetFeedAsync(query, ct);
+
+    // GET /api/companies/export?search=&industry=...&sort= — listedeki filtrelerle Excel (.xlsx). En fazla 50.000 satır.
+    // [FromServices]: sadece bu action'ın kullandığı servis; constructor'ı şişirmez.
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] CompanyListQuery query, [FromServices] ICompanyExportService export, CancellationToken ct)
     {
-        var companies = await db.Companies
-            .AsNoTracking()                     // Sadece okuyacağız; değişiklik izlemeye gerek yok (daha hızlı)
-            .OrderBy(c => c.Id)                 // SQL: ORDER BY id — sırasız sonuç vermemek için
-            .ToListAsync(ct);                   // Sorgu ASIL burada çalışır; await = beklerken thread başka işe döner
-        return Ok(companies);                   // 200
+        var result = await export.ExportAsync(query, ct);
+        if (!result.IsSuccess)
+            return result.ToActionResult(this).Result!;
+        return File(result.Value.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.Value.FileName);
     }
 
-    // GET /api/companies/5
+    // POST /api/companies/bulk/assign-owner {companyIds:[...], ownerId} — ExecuteUpdate ile tek UPDATE (müdür/admin)
+    [HttpPost("bulk/assign-owner")]
+    [Authorize(Policy = Policies.CanAssignOwner)]
+    public async Task<ActionResult<BulkAssignOwnerResponse>> BulkAssignOwner(
+        BulkAssignOwnerRequest request, [FromServices] ICompanyBulkService bulk, CancellationToken ct)
+        => (await bulk.AssignOwnerAsync(request, ct)).ToActionResult(this);
+
+    // GET /api/companies/5 — kişileri ve açık fırsatlarıyla
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Company>> GetById(int id, CancellationToken ct)
-    {
-        var company = await db.Companies.FindAsync([id], ct);  // PK ile arama; önce bellekteki izlenen nesnelere bakar
-        if (company is null)
-            return NotFound();                  // 404
-        return Ok(company);                     // 200
-    }
+    public async Task<ActionResult<CompanyDetailResponse>> GetById(int id, CancellationToken ct)
+        => (await companies.GetByIdAsync(id, ct)).ToActionResult(this);
 
-    // POST /api/companies
+    // POST /api/companies — oluşturan kişi sahibi olur
     [HttpPost]
-    public async Task<ActionResult<Company>> Create(Company input, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(input.Name))
-            return BadRequest("Name zorunludur.");  // 400
-
-        var company = new Company
-        {
-            Name = input.Name.Trim(),
-            Industry = input.Industry,
-            Phone = input.Phone,
-            CreatedAt = DateTime.UtcNow         // Npgsql, UTC olmayan DateTime'ı timestamptz kolonuna yazmayı reddeder
-        };
-
-        db.Companies.Add(company);              // Henüz SQL çalışmaz; sadece "eklenecek" olarak işaretlenir
-        await db.SaveChangesAsync(ct);          // INSERT burada çalışır; veritabanının ürettiği Id company.Id'ye yazılır
-
-        return CreatedAtAction(nameof(GetById), new { id = company.Id }, company);  // 201 + Location
-    }
+    public async Task<ActionResult<CompanyResponse>> Create(CreateCompanyRequest request, CancellationToken ct)
+        => (await companies.CreateAsync(request, ct))
+            .ToActionResult(this, c => CreatedAtAction(nameof(GetById), new { id = c.Id }, c));   // 201 + Location
 
     // PUT /api/companies/5
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, Company input, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(input.Name))
-            return BadRequest("Name zorunludur.");
+    public async Task<IActionResult> Update(int id, UpdateCompanyRequest request, CancellationToken ct)
+        => (await companies.UpdateAsync(id, request, ct)).ToActionResult(this);                  // 204
 
-        var company = await db.Companies.FindAsync([id], ct);  // İzlenen (tracked) nesne olarak yüklenir
-        if (company is null)
-            return NotFound();
+    // PUT /api/companies/5/owner — sahibini değiştir (sadece müdür ve admin; temsilci 403)
+    [HttpPut("{id:int}/owner")]
+    [Authorize(Policy = Policies.CanAssignOwner)]
+    public async Task<IActionResult> AssignOwner(int id, AssignOwnerRequest request, CancellationToken ct)
+        => (await companies.AssignOwnerAsync(id, request, ct)).ToActionResult(this);
 
-        company.Name = input.Name.Trim();       // Değişiklikleri nesneye yapıyoruz;
-        company.Industry = input.Industry;      // change tracker hangi alanların değiştiğini fark eder
-        company.Phone = input.Phone;
+    // GET /api/companies/5/history — değişiklik geçmişi (audit log): kim, ne zaman, hangi alan neyden neye
+    [HttpGet("{id:int}/history")]
+    public async Task<ActionResult<IReadOnlyList<Crm.Application.Auditing.AuditEntryResponse>>> GetHistory(int id, CancellationToken ct)
+        => (await companies.GetHistoryAsync(id, ct)).ToActionResult(this);
 
-        await db.SaveChangesAsync(ct);          // Sadece değişen kolonlar için UPDATE ... SET çalışır
-        return NoContent();                     // 204
-    }
-
-    // DELETE /api/companies/5
+    // DELETE /api/companies/5 — fırsatı varsa 409. Soft delete: çöp kutusundan geri getirilebilir
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
-    {
-        // ExecuteDeleteAsync (EF Core 7+): nesneyi önce yüklemeden doğrudan
-        // "DELETE FROM companies WHERE id = @id" çalıştırır ve silinen satır sayısını döner.
-        var deleted = await db.Companies
-            .Where(c => c.Id == id)
-            .ExecuteDeleteAsync(ct);
-
-        if (deleted == 0)
-            return NotFound();                  // 404
-        return NoContent();                     // 204
-    }
+        => (await companies.DeleteAsync(id, ct)).ToActionResult(this);
 }

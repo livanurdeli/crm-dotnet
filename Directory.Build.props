@@ -1,0 +1,9 @@
+<!-- Bu klasör altındaki TÜM projelere otomatik uygulanan ortak ayarlar (MSBuild bu dosyayı kendisi bulur).
+     Her csproj'da aynı satırları tekrar yazmamak için burada. -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>         <!-- Hedef çatı: .NET 10 (LTS) -->
+    <Nullable>enable</Nullable>                        <!-- null olabilecek referansları derleyici uyarır (string? vs string) -->
+    <ImplicitUsings>enable</ImplicitUsings>            <!-- System, System.Linq gibi yaygın using'ler otomatik eklenir -->
+  </PropertyGroup>
+</Project>

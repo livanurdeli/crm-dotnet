@@ -1,46 +1,715 @@
 # Crm.Api.http — Endpoint'leri editörden test etmek için.
 # VS Code'da "REST Client" eklentisiyle her isteğin üstündeki "Send Request"e tıkla.
 # Önce uygulamayı çalıştır:  dotnet run --project src/Crm.Api
+# Development'ta ilk açılışta seed verisi eklenir; aşağıdaki id'ler (1, 2...) o veriye göre değişebilir.
+#
+# ÖNCE GİRİŞ YAP: aşağıdaki üç "Giriş" isteğini gönder. Dönen token'lar adminToken / managerToken /
+# repToken değişkenlerine otomatik alınır (REST Client "# @name" özelliği). İsteklerin çoğu {{token}}
+# kullanır; başka rolle denemek için "@token = {{adminToken}}" satırını değiştir.
+# Access token 15 dk geçerlidir; süresi dolunca 401 alırsın, tekrar giriş yap veya "Yenile"yi gönder.
+#
+# Demo kullanıcılar (şifre: appsettings.Development.json → Seed:DemoPassword):
+#   admin@crm.local (Admin), mudur@crm.local (SalesManager),
+#   temsilci1@ / temsilci2@crm.local (SalesRep, müdürü mudur), temsilci3@crm.local (SalesRep, müdürsüz)
 
 @baseUrl = http://localhost:5018
+@companyId = 1
+@password = Demo.Crm2026!
 
-### 1) Tüm firmaları listele  → 200
+# Aktif kullanıcının token'ı: adminToken / managerToken / repToken'dan birini seç.
+@token = {{adminToken}}
+
+@adminToken = {{loginAdmin.response.body.accessToken}}
+@managerToken = {{loginManager.response.body.accessToken}}
+@repToken = {{loginRep.response.body.accessToken}}
+@refreshToken = {{loginAdmin.response.body.refreshToken}}
+
+###############################################################################
+# KİMLİK DOĞRULAMA (Adım 6)
+###############################################################################
+
+### Giriş (admin) → 200 + token çifti
+# @name loginAdmin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@crm.local", "password": "{{password}}" }
+
+### Giriş (müdür) → 200
+# @name loginManager
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "mudur@crm.local", "password": "{{password}}" }
+
+### Giriş (temsilci1) → 200
+# @name loginRep
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "temsilci1@crm.local", "password": "{{password}}" }
+
+### Kayıt → 200 (yeni kullanıcı her zaman SalesRep olur; şifre: 8+ karakter, büyük/küçük harf, rakam, sembol)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "yeni@ornek.com",
+  "password": "Guclu.Sifre1",
+  "firstName": "Yeni",
+  "lastName": "Kullanıcı"
+}
+
+### Ben kimim? → 200
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### Yenile → 200 + YENİ çift (eski refresh token artık geçersiz; tekrar gönderirsen 401 ve tüm oturumlar kapanır)
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+
+### Çıkış → 204 (refresh token iptal edilir; access token süresi dolana kadar geçerli kalır)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+
+### 401 — token yok
 GET {{baseUrl}}/api/companies
-Accept: application/json
 
-### 2) Yeni firma oluştur  → 201 + Location başlığı
+### 401 — yanlış şifre (olmayan e-postayla aynı yanıt: hangi e-postanın kayıtlı olduğu sızmaz)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@crm.local", "password": "yanlis" }
+
+###############################################################################
+# FİRMALAR
+###############################################################################
+
+### Firmalar: kişi ve açık fırsat sayılarıyla → 200
+GET {{baseUrl}}/api/companies
+Authorization: Bearer {{token}}
+
+### Firma detayı: kişileri + açık fırsatları, tek SQL sorgusu → 200 (yoksa 404)
+GET {{baseUrl}}/api/companies/{{companyId}}
+Authorization: Bearer {{token}}
+
+### Firmanın kişileri / fırsatları / aktiviteleri (alt kaynaklar) → 200
+GET {{baseUrl}}/api/companies/{{companyId}}/contacts
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/companies/{{companyId}}/deals
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/companies/{{companyId}}/activities
+Authorization: Bearer {{token}}
+
+### Yeni firma → 201 + Location
 POST {{baseUrl}}/api/companies
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
   "name": "Ege Tekstil A.Ş.",
   "industry": "Tekstil",
-  "phone": "+90 232 555 00 00"
+  "taxNumber": "1234567890",
+  "phone": "+90 232 555 00 00",
+  "address": "Atatürk Cad. No:1 Konak/İzmir"
 }
 
-### 3) Id ile firma getir  → 200 (yoksa 404)
-GET {{baseUrl}}/api/companies/1
-
-### 4) Firmayı güncelle  → 204
-PUT {{baseUrl}}/api/companies/1
+### Firmayı güncelle → 204
+PUT {{baseUrl}}/api/companies/{{companyId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
   "name": "Ege Tekstil Sanayi A.Ş.",
   "industry": "Tekstil",
+  "taxNumber": "1234567890",
   "phone": "+90 232 555 00 01"
 }
 
-### 5) Firmayı sil  → 204
-DELETE {{baseUrl}}/api/companies/1
+### Firmayı sil → 204 (fırsatı varsa 409, yoksa 404)
+DELETE {{baseUrl}}/api/companies/{{companyId}}
+Authorization: Bearer {{token}}
 
-### 6) Olmayan firma  → 404
-GET {{baseUrl}}/api/companies/9999
+###############################################################################
+# KİŞİLER
+###############################################################################
 
-### 7) Adı boş firma  → 400
-POST {{baseUrl}}/api/companies
+### Tüm kişiler (firma adıyla) → 200
+GET {{baseUrl}}/api/contacts
+Authorization: Bearer {{token}}
+
+### Kişi oluştur → 201
+POST {{baseUrl}}/api/contacts
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "name": ""
+  "companyId": {{companyId}},
+  "firstName": "Ayşe",
+  "lastName": "Yılmaz",
+  "title": "Satın Alma Müdürü",
+  "email": "ayse.yilmaz@ornek.com",
+  "phone": "0532 000 00 00"
 }
+
+### Kişi güncelle (firma değiştirilemez) → 204
+PUT {{baseUrl}}/api/contacts/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "firstName": "Ayşe",
+  "lastName": "Yılmaz Kaya",
+  "title": "Genel Müdür",
+  "email": "ayse.kaya@ornek.com"
+}
+
+### Kişi sil → 204 (fırsat/aktivitelerdeki bağlantısı NULL olur)
+DELETE {{baseUrl}}/api/contacts/1
+Authorization: Bearer {{token}}
+
+###############################################################################
+# FIRSATLAR
+###############################################################################
+
+### Tüm fırsatlar → 200
+GET {{baseUrl}}/api/deals
+Authorization: Bearer {{token}}
+
+### Fırsat oluştur (her zaman "New" aşamasında başlar) → 201
+POST {{baseUrl}}/api/deals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyId": {{companyId}},
+  "title": "CRM kurulumu",
+  "amount": 125000.50,
+  "currency": "TRY",
+  "expectedCloseDate": "2027-02-01"
+}
+
+### Aşamayı ilerlet: New → Meeting → Proposal → Negotiation → Won / Lost → 204
+PUT {{baseUrl}}/api/deals/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "CRM kurulumu",
+  "amount": 130000,
+  "currency": "TRY",
+  "stage": "Proposal",
+  "expectedCloseDate": "2027-02-15"
+}
+
+### Fırsat sil → 204
+DELETE {{baseUrl}}/api/deals/1
+Authorization: Bearer {{token}}
+
+###############################################################################
+# AKTİVİTELER
+###############################################################################
+
+### Tüm aktiviteler (tarihe göre) → 200
+GET {{baseUrl}}/api/activities
+Authorization: Bearer {{token}}
+
+### Aktivite oluştur (tarih saat dilimiyle: Z veya +03:00) → 201
+POST {{baseUrl}}/api/activities
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyId": {{companyId}},
+  "type": "Meeting",
+  "subject": "Demo toplantısı",
+  "notes": "Karar verici katılacak.",
+  "dueAt": "2027-01-10T14:00:00+03:00"
+}
+
+### Tamamlandı olarak işaretle → 204
+PUT {{baseUrl}}/api/activities/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "Meeting",
+  "subject": "Demo toplantısı",
+  "dueAt": "2027-01-10T11:00:00Z",
+  "isCompleted": true
+}
+
+###############################################################################
+# ÜRÜNLER
+###############################################################################
+
+### Ürünler → 200
+GET {{baseUrl}}/api/products
+Authorization: Bearer {{token}}
+
+### Ürün oluştur (fiyat KDV hariç, KDV yüzde) → 201
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "CRM Lisansı (Yıllık)",
+  "unitPrice": 15000,
+  "vatRate": 20
+}
+
+###############################################################################
+# HATA SENARYOLARI — hepsi aynı ProblemDetails biçiminde döner
+###############################################################################
+
+### 404 — olmayan kayıt
+GET {{baseUrl}}/api/companies/9999
+Authorization: Bearer {{token}}
+
+### 400 — doğrulama: boş ad, 9 haneli vergi no, 31 karakterlik telefon (üç hata birden)
+POST {{baseUrl}}/api/companies
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "",
+  "taxNumber": "123456789",
+  "phone": "1234567890123456789012345678901"
+}
+
+### 400 — 3 kuruş hanesi, desteklenmeyen para birimi
+POST {{baseUrl}}/api/deals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyId": {{companyId}},
+  "title": "Hatalı tutar",
+  "amount": 10.555,
+  "currency": "GBP"
+}
+
+### 400 — saat dilimi olmayan tarih
+POST {{baseUrl}}/api/activities
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyId": {{companyId}},
+  "type": "Call",
+  "subject": "Ara",
+  "dueAt": "2027-01-10T09:00:00"
+}
+
+### 400 — bozuk JSON / yanlış tip
+POST {{baseUrl}}/api/deals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyId": "abc",
+  "title": "x",
+  "amount": 1
+}
+
+### 422 — iş kuralı: olmayan firmaya kişi
+POST {{baseUrl}}/api/contacts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "companyId": 9999,
+  "firstName": "Hayalet",
+  "lastName": "Kişi"
+}
+
+### 409 — aynı vergi numarası (önce yukarıdaki "Yeni firma"yı gönder)
+POST {{baseUrl}}/api/companies
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Kopya Firma",
+  "taxNumber": "1234567890"
+}
+
+###############################################################################
+# SAHİPLİK VE YETKİ (Adım 7)
+###############################################################################
+
+### Temsilci1 sadece kendi firmalarını görür (admin hepsini, müdür kendisi + ekibininkini)
+GET {{baseUrl}}/api/companies
+Authorization: Bearer {{repToken}}
+
+### 403 — temsilci1, başkasının firmasını açamaz (id seed'e göre değişir; listede olmayan bir id dene)
+GET {{baseUrl}}/api/companies/2
+Authorization: Bearer {{repToken}}
+
+### Firma sahibini değiştir → 204 (admin herkese; müdür sadece kendine/ekibine; temsilci 403)
+PUT {{baseUrl}}/api/companies/{{companyId}}/owner
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "ownerId": 3 }
+
+### Fırsat sahibini değiştir → 204
+PUT {{baseUrl}}/api/deals/1/owner
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerId": 4 }
+
+### 403 — temsilci ürün ekleyemez (ürün yazma işlemleri sadece Admin)
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{repToken}}
+Content-Type: application/json
+
+{ "name": "İzinsiz ürün", "unitPrice": 1, "vatRate": 20 }
+
+###############################################################################
+# KULLANICILAR (Adım 7)
+###############################################################################
+
+### Kullanıcılar (admin hepsini, müdür kendisi + ekibini, temsilci kendini görür) → 200
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{token}}
+
+### Kullanıcı detayı → 200
+GET {{baseUrl}}/api/users/3
+Authorization: Bearer {{token}}
+
+### Rol değiştir (sadece Admin; kendi rolünü değiştiremez → 422) → 204
+PUT {{baseUrl}}/api/users/5/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "SalesRep" }
+
+### Müdür ata (müdür SalesManager rolünde olmalı; null → müdürü kaldır) → 204
+PUT {{baseUrl}}/api/users/5/manager
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "managerId": null }
+
+###############################################################################
+# LİSTELER: ARAMA, FİLTRE, SIRALAMA, SAYFALAMA (Adım 8)
+# Büyük veriyle denemek için: dotnet run --project src/Crm.Api -- --Seed:BulkCompanies=100000
+###############################################################################
+
+### Firmalar: ada göre arama + sektör + en yeniler önce, 2. sayfa → 200 PagedResult
+GET {{baseUrl}}/api/companies?search=yazılım&industry=Yazılım&sort=-createdAt&page=2&pageSize=20
+Authorization: Bearer {{token}}
+
+### Firmalar: tarih aralığı + sahibi
+GET {{baseUrl}}/api/companies?createdFrom=2026-01-01&createdTo=2026-06-30&ownerId=3
+Authorization: Bearer {{token}}
+
+### Firmalar: keyset (cursor) — yanıttaki nextCursor'ı bir sonrakinde ?cursor= olarak gönder
+# @name feed
+GET {{baseUrl}}/api/companies/feed?pageSize=20
+Authorization: Bearer {{token}}
+
+### Firmalar: keyset sonraki sayfa
+GET {{baseUrl}}/api/companies/feed?pageSize=20&cursor={{feed.response.body.nextCursor}}
+Authorization: Bearer {{token}}
+
+### Fırsatlar: iki aşama + tutar aralığı + kapanış tarihi, tutara göre azalan
+GET {{baseUrl}}/api/deals?stage=Proposal&stage=Negotiation&minAmount=100000&maxAmount=900000&closeFrom=2027-01-01&closeTo=2027-03-31&sort=-amount
+Authorization: Bearer {{token}}
+
+### Fırsatlar: açık olanlar, belirli sahip, başlıkta "lisans"
+GET {{baseUrl}}/api/deals?isOpen=true&ownerId=3&search=lisans
+Authorization: Bearer {{token}}
+
+### Kişiler: ad/e-posta araması
+GET {{baseUrl}}/api/contacts?search=ay&sort=lastName
+Authorization: Bearer {{token}}
+
+### Aktiviteler: tamamlanmamış toplantılar, tarih aralığı
+GET {{baseUrl}}/api/activities?type=Meeting&isCompleted=false&dueFrom=2026-12-01T00:00:00Z&dueTo=2027-01-31T23:59:59Z
+Authorization: Bearer {{token}}
+
+### 400 — pageSize > 100, geçersiz sıralama alanı, page 0
+GET {{baseUrl}}/api/companies?pageSize=1000&sort=foo&page=0
+Authorization: Bearer {{token}}
+
+###############################################################################
+# SATIŞ HUNİSİ VE LEAD'LER (Adım 9)
+###############################################################################
+
+### Fırsat detayı → yanıttaki "version" değerini aşağıdaki isteklerde kullan
+# @name deal
+GET {{baseUrl}}/api/deals/1
+Authorization: Bearer {{token}}
+
+### Aşama geçişi → 200 (yeni version ile döner)
+PATCH {{baseUrl}}/api/deals/1/stage
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "stage": "Proposal", "version": {{deal.response.body.version}} }
+
+### 422 — Kaybedildi için sebep zorunlu
+PATCH {{baseUrl}}/api/deals/1/stage
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "stage": "Lost", "version": {{deal.response.body.version}} }
+
+### 409 — eski version ile (yukarıdaki geçişten sonra tekrar gönder)
+PUT {{baseUrl}}/api/deals/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Güncel başlık", "amount": 150000, "version": {{deal.response.body.version}} }
+
+### Aşama tarihçesi
+GET {{baseUrl}}/api/deals/1/history
+Authorization: Bearer {{token}}
+
+### Kanban
+GET {{baseUrl}}/api/deals/board?cardLimit=10&closedWithinDays=30
+Authorization: Bearer {{token}}
+
+### Lead oluştur → 201
+# @name lead
+POST {{baseUrl}}/api/leads
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "firstName": "Deniz", "lastName": "Yılmaz", "email": "deniz@yildiz.com", "companyName": "Yıldız Tekstil A.Ş.", "title": "Satın Alma Müdürü", "source": "Fuar" }
+
+### Lead listesi
+GET {{baseUrl}}/api/leads?status=New&sort=-createdAt
+Authorization: Bearer {{token}}
+
+### Lead'i müşteriye dönüştür: firma + kişi + fırsat, tek transaction → 200
+POST {{baseUrl}}/api/leads/{{lead.response.body.id}}/convert
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "industry": "Tekstil", "taxNumber": "1234509877", "deal": { "title": "İlk sipariş", "amount": 45000.50, "expectedCloseDate": "2027-03-01" } }
+
+###############################################################################
+# AUDIT LOG VE ÇÖP KUTUSU (Adım 10)
+###############################################################################
+
+### Firmanın değişiklik geçmişi: kim, ne zaman, hangi alan neyden neye
+GET {{baseUrl}}/api/companies/{{companyId}}/history
+Authorization: Bearer {{token}}
+
+### Çöp kutusu (sadece Admin): silinmiş firmalar
+GET {{baseUrl}}/api/trash?type=companies
+Authorization: Bearer {{adminToken}}
+
+### Silinmiş fırsatlar
+GET {{baseUrl}}/api/trash?type=deals
+Authorization: Bearer {{adminToken}}
+
+### Geri getir (firma + onunla birlikte silinen kişi ve aktiviteler) → 204
+POST {{baseUrl}}/api/trash/companies/{{companyId}}/restore
+Authorization: Bearer {{adminToken}}
+
+###############################################################################
+# DASHBOARD VE CACHE (Adım 11)
+# İlk çağrı veritabanından (logda "Dashboard cache MISS"), sonrakiler cache'ten gelir.
+###############################################################################
+
+### Özet: bu ay vs geçen ay, kazanma oranı, açık huni
+GET {{baseUrl}}/api/dashboard/summary?currency=TRY
+Authorization: Bearer {{token}}
+
+### Huni raporu (son 12 ayda açılan fırsatlar)
+GET {{baseUrl}}/api/dashboard/funnel?currency=TRY&months=12
+Authorization: Bearer {{token}}
+
+### Temsilci sıralaması (bu çeyrek)
+GET {{baseUrl}}/api/dashboard/leaderboard?currency=TRY&period=quarter
+Authorization: Bearer {{managerToken}}
+
+### Aylık trend (son 12 ay)
+GET {{baseUrl}}/api/dashboard/trend?currency=TRY
+Authorization: Bearer {{token}}
+
+### Ürünler: output cache (yanıt başlıklarında Age görünür)
+GET {{baseUrl}}/api/products
+Authorization: Bearer {{token}}
+Accept-Encoding: br
+
+###############################################################################
+# BİLDİRİMLER (Adım 12)
+# Anlık bildirimler: ws://localhost:5018/hubs/notifications?access_token=... ("notification" mesajı)
+# E-postalar: http://localhost:8025 (Mailpit)   Arka plan işleri: http://localhost:5018/hangfire
+###############################################################################
+
+### Fırsatı başka temsilciye ata → yeni sahibine anlık bildirim + e-posta
+PUT {{baseUrl}}/api/deals/1/owner
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "ownerId": 4 }
+
+### Bildirimlerim (okunmamışlar)
+GET {{baseUrl}}/api/notifications?unreadOnly=true
+Authorization: Bearer {{token}}
+
+### Okunmamış sayısı
+GET {{baseUrl}}/api/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### Hepsini okundu yap
+POST {{baseUrl}}/api/notifications/read-all
+Authorization: Bearer {{token}}
+
+### Gecikmiş fırsatlar (overdue-deals job'ı işaretler)
+GET {{baseUrl}}/api/deals?isOverdue=true
+Authorization: Bearer {{token}}
+
+###############################################################################
+# TEKLİFLER (Adım 13)
+###############################################################################
+
+### Teklif oluştur (ürün seçilen kalemde açıklama/fiyat/KDV boşsa katalogdan gelir)
+POST {{baseUrl}}/api/quotes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "dealId": 1,
+  "validUntil": null,
+  "notes": "Ödeme: %50 peşin, kalanı teslimde.",
+  "items": [
+    { "productId": 1, "quantity": 10, "discountRate": 12.5 },
+    { "description": "Özel entegrasyon", "quantity": 2.5, "unitPrice": 1999.99, "vatRate": 20, "discountRate": 0 }
+  ]
+}
+
+### Teklifler (filtre: dealId, status)
+GET {{baseUrl}}/api/quotes?status=Draft
+Authorization: Bearer {{token}}
+
+### Teklif detayı (kalemler, KDV dökümü, version)
+GET {{baseUrl}}/api/quotes/1
+Authorization: Bearer {{token}}
+
+### Taslağı güncelle (version zorunlu)
+PUT {{baseUrl}}/api/quotes/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "contactId": null,
+  "validUntil": "2027-02-15",
+  "notes": "Güncellendi",
+  "items": [ { "productId": 1, "quantity": 10, "discountRate": 15 } ],
+  "version": 0
+}
+
+### PDF (tarayıcıda açmak için ?download=false)
+GET {{baseUrl}}/api/quotes/1/pdf?download=true
+Authorization: Bearer {{token}}
+
+### Müşteriye e-postayla gönder (to boşsa teklifin muhatabı) → http://localhost:8025
+POST {{baseUrl}}/api/quotes/1/send
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "to": null, "message": "Görüşmemiz doğrultusunda hazırlanmıştır." }
+
+### Kabul (fırsat birkaç saniye içinde "Won" olur)
+POST {{baseUrl}}/api/quotes/1/accept
+Authorization: Bearer {{token}}
+
+### Red
+POST {{baseUrl}}/api/quotes/1/reject
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "reason": "Bütçe onaylanmadı" }
+
+###############################################################################
+# EXCEL VE DOSYALAR (Adım 14)
+###############################################################################
+
+### Firma listesini Excel'e aktar (liste filtreleriyle aynı)
+GET {{baseUrl}}/api/companies/export?industry=Yazılım&sort=-createdAt
+Authorization: Bearer {{token}}
+
+### İçe aktarma şablonu
+GET {{baseUrl}}/api/imports/companies/template
+Authorization: Bearer {{token}}
+
+### Excel'den firma içe aktar (dryRun=true: sadece doğrula). Dosya yolu bu dosyaya göre.
+POST {{baseUrl}}/api/imports/companies?dryRun=true
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=sinir
+
+--sinir
+Content-Disposition: form-data; name="file"; filename="firmalar.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./firmalar.xlsx
+--sinir--
+
+### İçe aktarma durumu / son işlerim / hata raporu
+GET {{baseUrl}}/api/imports/1
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/imports
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/imports/1/errors
+Authorization: Bearer {{token}}
+
+### Toplu sahip atama (müdür/admin)
+POST {{baseUrl}}/api/companies/bulk/assign-owner
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "companyIds": [1, 2, 3], "ownerId": 4 }
+
+### Firmaya dosya ekle
+POST {{baseUrl}}/api/companies/1/attachments
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=sinir
+
+--sinir
+Content-Disposition: form-data; name="file"; filename="sozlesme.pdf"
+Content-Type: application/pdf
+
+< ./sozlesme.pdf
+--sinir--
+
+### Firmanın ekleri / indir / sil
+GET {{baseUrl}}/api/companies/1/attachments
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/companies/1/attachments/1
+Authorization: Bearer {{token}}
+
+###
+DELETE {{baseUrl}}/api/companies/1/attachments/1
+Authorization: Bearer {{token}}
+
+###############################################################################
+# SAĞLIK KONTROLLERİ (Adım 16) — anonim
+###############################################################################
+
+### Canlı mı? (bağımlılıklara bakmaz)
+GET {{baseUrl}}/health/live
+
+### Hazır mı? (PostgreSQL + Redis, JSON)
+GET {{baseUrl}}/health/ready

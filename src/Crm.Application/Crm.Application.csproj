@@ -1,0 +1,19 @@
+<!-- Crm.Application: iş mantığı (servisler), DTO'lar, validator'lar ve dış dünya için interface'ler.
+     Sadece Domain'i bilir. Veritabanına IAppDbContext, kullanıcıya ICurrentUser gibi kendi tanımladığı
+     interface'ler üzerinden erişir; bunların gerçek hâlini Infrastructure ve Api sağlar (Dependency Inversion). -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Crm.Domain\Crm.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Sadece EF Core'un soyutlamaları (DbSet, LINQ async metotları). PostgreSQL'i bilmez.
+         Bilinçli bir uzlaşma: saf Clean Architecture'da burada repository interface'leri olurdu (bkz. README). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <!-- Doğrulama kuralları (AbstractValidator<T>) ve DI'a toplu kayıt -->
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+  </ItemGroup>
+
+</Project>

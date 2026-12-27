@@ -1,5 +1,7 @@
 # docker-compose.yml — Geliştirme ortamı için gereken servisler.
 # Çalıştırmak için:  docker compose up -d      Durdurmak için:  docker compose down
+# API'yi de container'da çalıştırmak için (Adım 16):  docker compose --profile app up -d --build
+#   → http://localhost:8080 (API "Production" ortamında; JWT_KEY .env'de tanımlı olmalı)
 # Şifre .env dosyasından okunur (.env git'e girmez, örneği .env.example içinde).
 
 services:                                   # Ayağa kaldırılacak container'ların listesi
@@ -21,5 +23,50 @@ services:                                   # Ayağa kaldırılacak container'la
       timeout: 3s
       retries: 10
 
+  redis:                                    # Dağıtık cache (Adım 11): HybridCache'in L2 katmanı
+    image: redis:7-alpine
+    container_name: crm_redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"                         # 6379 başka projede dolu olabilir; bilgisayarda 6380
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # Sadece cache: diske yazma (kalıcılık gerekmez)
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:                                  # Sahte SMTP sunucusu (Adım 12): gönderilen e-postalar http://localhost:8025'te görünür
+    image: axllent/mailpit:latest
+    container_name: crm_mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"                         # SMTP
+      - "8025:8025"                         # Web arayüzü
+
+  api:                                      # CRM API (Adım 16). "app" profili: düz "docker compose up" bunu başlatmaz
+    profiles: ["app"]                       # (geliştirmede API'yi genelde dotnet run / IDE ile çalıştırırız)
+    build: .                                # Bu klasördeki Dockerfile
+    image: crm-api:local
+    container_name: crm_api
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }   # Veritabanı hazır olmadan başlama
+      redis: { condition: service_healthy }
+    environment:
+      # Container'lar arası iletişimde servis ADI ve İÇ port kullanılır (postgres:5432, localhost:5433 değil)
+      ConnectionStrings__Crm: "Host=postgres;Port=5432;Database=crm;Username=crm;Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Redis: "redis:6379"
+      Jwt__Key: ${JWT_KEY:-}                # .env veya ortam değişkeni; boşsa API açılışta hata verir (en az 32 karakter)
+      Email__Host: mailpit
+      Email__Port: "1025"
+      Database__MigrateOnStartup: "true"    # Yerel denemede pratik; yayında bkz. docs/DEPLOY.md
+      ReverseProxy__Enabled: "false"        # Burada önünde Nginx yok
+    ports:
+      - "8080:8080"
+    volumes:
+      - crm_data:/data                      # Firma ekleri + Data Protection anahtarları container silinse de kalsın
+
 volumes:
+  crm_data:
   crm_pgdata:                               # Yukarıda kullanılan isimli volume'un tanımı

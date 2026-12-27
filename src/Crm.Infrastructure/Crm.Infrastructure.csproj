@@ -1,0 +1,41 @@
+<!-- Crm.Infrastructure: dış dünya işleri — PostgreSQL/EF Core, ASP.NET Core Identity, JWT üretimi, seed verisi.
+     Application'daki interface'leri (IAppDbContext, IAuthService, IUserDirectory...) burada gerçekleştirir. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Crm.Application\Crm.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- SignInManager, UserManager gibi Identity sınıfları ASP.NET Core paylaşılan çatısında; class library'de açıkça istiyoruz -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- EF Core'un PostgreSQL sağlayıcısı -->
+    <!-- Adım 12: arka plan işleri (zamanlanmış/tekrarlayan), işler PostgreSQL'de saklanır -->
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <!-- SMTP ile e-posta gönderimi (.NET'in SmtpClient'ı "obsolete"; Microsoft da MailKit'i öneriyor) -->
+    <PackageReference Include="MailKit" Version="5.2.0" />
+    <!-- Adım 11: HybridCache (L1 bellek + L2 Redis) -->
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="10.11.1" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.1" />
+    <!-- Doğrudan kullanmıyoruz: Hangfire → Newtonsoft.Json 11.0.1 (bilinen güvenlik açığı, NU1903). Yamalı sürümü sabitliyoruz. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <!-- Identity'nin kullanıcı/rol tablolarını EF Core ile saklaması (IdentityDbContext) -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- JWT access token üretmek için (JsonWebTokenHandler) -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
+    <!-- Doğrudan kullanmıyoruz: IdentityModel 8.19.2 → Microsoft.Bcl.Cryptography 10.0.2 (bilinen güvenlik açığı, NU1903).
+         Yamalı sürümü sabitliyoruz; Api de bu projeye bağlı olduğu için onu da kapsar. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Sahte ama gerçekçi test verisi (Development seed) -->
+    <PackageReference Include="Bogus" Version="35.6.5" />
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+  </ItemGroup>
+
+</Project>

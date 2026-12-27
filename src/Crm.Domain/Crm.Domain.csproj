@@ -1,0 +1,4 @@
+<!-- Crm.Domain: entity'ler ve enum'lar. Hiçbir projeye ve pakete bağımlı DEĞİL (en içteki halka).
+     Veritabanını, web'i, kütüphaneleri bilmez; bu yüzden en kararlı ve en kolay test edilen katman. -->
+<Project Sdk="Microsoft.NET.Sdk">
+</Project>

@@ -1,24 +1,33 @@
+<!-- Crm.Api: en dıştaki halka. Controller'lar, middleware, Program.cs (composition root: her şeyin birbirine bağlandığı yer).
+     Application'a iş için, Infrastructure'a sadece Program.cs'te servisleri kaydetmek (AddInfrastructure) için bağımlı. -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>         <!-- Hedef çatı: .NET 10 (LTS) -->
-    <Nullable>enable</Nullable>                        <!-- null olabilecek referansları derleyici uyarır (string? vs string) -->
-    <ImplicitUsings>enable</ImplicitUsings>            <!-- System, System.Linq gibi yaygın using'ler otomatik eklenir -->
     <UserSecretsId>crm-api-7c3f1b2e</UserSecretsId>    <!-- User Secrets dosyasının kimliği (~/.microsoft/usersecrets/<bu-id>/) -->
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Crm.Application\Crm.Application.csproj" />
+    <ProjectReference Include="..\Crm.Infrastructure\Crm.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Gelen isteklerdeki "Authorization: Bearer <token>" başlığını doğrular -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- OpenAPI dokümanı üretimi (/openapi/v1.json) -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-    <!-- dotnet ef migrations komutlarının çalışması için gerekli; sadece geliştirme aracıdır, yayına gitmez -->
+    <!-- dotnet ef komutlarının çalışması için başlangıç (startup) projesinde gerekli; sadece geliştirme aracıdır, yayına gitmez -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <!-- EF Core'un PostgreSQL sağlayıcısı (EF Core'un kendisini de getirir) -->
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!-- /scalar adresindeki etkileşimli API dokümantasyon arayüzü -->
     <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
+    <!-- Structured logging: konsol + dosya sink'leri, istek loglama ve appsettings'ten ayar okuma dahil -->
+    <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
+    <!-- Doğrudan kullanmıyoruz: Serilog → Microsoft.Extensions.DependencyModel 11.0.0 → System.Text.Json 11.0.0 (bilinen
+         güvenlik açığı, NU1903). Yamalı sürümü burada sabitleyerek dolaylı bağımlılığı yükseltiyoruz. Serilog güncellenince kaldırılabilir. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

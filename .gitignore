@@ -480,3 +480,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Yüklenen dosyalar (Adım 14)
+**/App_Data/
+
+# Test sonuçları ve kapsam raporları (Adım 15)
+TestResults/
+coverage-report/
