@@ -53,11 +53,11 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** Geliştirme ortamını kurmak ve Git düzenini oturtmak.
 
-- [ ] .NET 10 SDK'yı kur, `dotnet --version` ile kontrol et
-- [ ] Editör: Visual Studio 2026 veya VS Code + C# Dev Kit
-- [ ] Git'i kur, GitHub'da `crm-dotnet` adında bir repo aç
-- [ ] PostgreSQL'i kur (ya da Docker ile çalıştır), pgAdmin veya DBeaver ile bağlan
-- [ ] `.gitignore` ekle (`dotnet new gitignore`)
+- [x] .NET 10 SDK'yı kur, `dotnet --version` ile kontrol et
+- [x] Editör: Visual Studio 2026 veya VS Code + C# Dev Kit
+- [x] Git'i kur, GitHub'da `crm-dotnet` adında bir repo aç
+- [x] PostgreSQL'i kur (ya da Docker ile çalıştır), pgAdmin veya DBeaver ile bağlan
+- [x] `.gitignore` ekle (`dotnet new gitignore`)
 
 **Öğrenilen:** .NET CLI, Git temel komutları (`add`, `commit`, `push`, `branch`).
 
@@ -69,13 +69,13 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** Bellekte tutulan basit bir Firma API'si yazmak.
 
-- [ ] `dotnet new sln -n Crm` ve `dotnet new webapi -n Crm.Api --use-controllers`
-- [ ] `Program.cs`'i satır satır incele: servis kaydı ve middleware pipeline
-- [ ] `Company` modeli oluştur (Id, Name, Industry, Phone, CreatedAt)
-- [ ] `CompaniesController`: `GET /api/companies`, `GET /api/companies/{id}`, `POST`, `PUT`, `DELETE`
-- [ ] Doğru status code'ları dön: 200, 201, 204, 404
-- [ ] `.http` dosyasıyla tüm endpoint'leri test et
-- [ ] Scalar veya Swagger UI ekle (API dokümantasyonu)
+- [x] `dotnet new sln -n Crm` ve `dotnet new webapi -n Crm.Api --use-controllers`
+- [x] `Program.cs`'i satır satır incele: servis kaydı ve middleware pipeline
+- [x] `Company` modeli oluştur (Id, Name, Industry, Phone, CreatedAt)
+- [x] `CompaniesController`: `GET /api/companies`, `GET /api/companies/{id}`, `POST`, `PUT`, `DELETE`
+- [x] Doğru status code'ları dön: 200, 201, 204, 404
+- [x] `.http` dosyasıyla tüm endpoint'leri test et
+- [x] Scalar veya Swagger UI ekle (API dokümantasyonu)
 
 **Öğrenilen:** Controller, routing, attribute'lar, model binding, HTTP metotları, status code'lar, REST isimlendirme kuralları.
 
@@ -89,13 +89,13 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** Verileri gerçek bir veritabanına taşımak.
 
-- [ ] SQL çalışması: `CREATE TABLE`, `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WHERE`, `ORDER BY` komutlarını elle dene
-- [ ] `Npgsql.EntityFrameworkCore.PostgreSQL` ve `Microsoft.EntityFrameworkCore.Design` paketlerini ekle
-- [ ] `CrmDbContext` oluştur, `DbSet<Company>` ekle
-- [ ] Connection string'i `appsettings.Development.json`'a koy (şifreleri asla commit'leme → User Secrets)
-- [ ] `dotnet ef migrations add InitialCreate` ve `dotnet ef database update`
-- [ ] Controller'ı DbContext kullanacak şekilde güncelle, tüm metotları `async` yap
-- [ ] Oluşan SQL'i logda gör (`LogTo` veya log seviyesi ayarı)
+- [x] SQL çalışması: `CREATE TABLE`, `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WHERE`, `ORDER BY` komutlarını elle dene
+- [x] `Npgsql.EntityFrameworkCore.PostgreSQL` ve `Microsoft.EntityFrameworkCore.Design` paketlerini ekle
+- [x] `CrmDbContext` oluştur, `DbSet<Company>` ekle
+- [x] Connection string'i `appsettings.Development.json`'a koy (şifreleri asla commit'leme → User Secrets)
+- [x] `dotnet ef migrations add InitialCreate` ve `dotnet ef database update`
+- [x] Controller'ı DbContext kullanacak şekilde güncelle, tüm metotları `async` yap
+- [x] Oluşan SQL'i logda gör (`LogTo` veya log seviyesi ayarı)
 
 **Öğrenilen:** SQL temelleri, ORM kavramı, DbContext, migration, async/await, configuration, User Secrets.
 
@@ -107,16 +107,16 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** CRM'in çekirdek veri modelini kurmak.
 
-- [ ] `Contact`, `Deal`, `Activity`, `Product` entity'lerini ekle
-- [ ] 1-N ilişkileri kur (Company → Contacts, Company → Deals)
-- [ ] Fluent API ile konfigürasyon: `IEntityTypeConfiguration<T>` sınıfları
-- [ ] Alan kısıtları: zorunlu alanlar, max uzunluk, `decimal(18,2)` tutar
-- [ ] Enum'lar: `DealStage` (Yeni, Görüşme, Teklif, Pazarlık, Kazanıldı, Kaybedildi), `ActivityType`
-- [ ] `GET /api/companies/{id}/contacts`, `GET /api/companies/{id}/deals` gibi alt kaynak endpoint'leri
-- [ ] `Include`, `ThenInclude`, `Select` ile projection
-- [ ] N+1 problemini bilerek oluştur, logda gör, sonra düzelt
-- [ ] Seed data: test için 10 firma, 30 kişi, 20 fırsat (Bogus kütüphanesi)
-- [ ] SQL çalışması: `JOIN` türleri, foreign key, cascade delete
+- [x] `Contact`, `Deal`, `Activity`, `Product` entity'lerini ekle
+- [x] 1-N ilişkileri kur (Company → Contacts, Company → Deals)
+- [x] Fluent API ile konfigürasyon: `IEntityTypeConfiguration<T>` sınıfları
+- [x] Alan kısıtları: zorunlu alanlar, max uzunluk, `decimal(18,2)` tutar
+- [x] Enum'lar: `DealStage` (Yeni, Görüşme, Teklif, Pazarlık, Kazanıldı, Kaybedildi), `ActivityType`
+- [x] `GET /api/companies/{id}/contacts`, `GET /api/companies/{id}/deals` gibi alt kaynak endpoint'leri
+- [x] `Include`, `ThenInclude`, `Select` ile projection
+- [x] N+1 problemini bilerek oluştur, logda gör, sonra düzelt
+- [x] Seed data: test için 10 firma, 30 kişi, 20 fırsat (Bogus kütüphanesi)
+- [x] SQL çalışması: `JOIN` türleri, foreign key, cascade delete
 
 **Öğrenilen:** Veritabanı tasarımı, normalizasyon, ilişkiler, LINQ, eager loading, N+1, projection.
 
@@ -128,12 +128,13 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** API'yi dış dünyaya güvenli ve düzenli açmak.
 
-- [ ] Entity'leri doğrudan dönmeyi bırak: `CreateCompanyRequest`, `UpdateCompanyRequest`, `CompanyResponse` DTO'ları (record kullan)
-- [ ] Mapping: elle mapping veya Mapster
-- [ ] FluentValidation ile kurallar (ör. e-posta formatı, vergi no 10 hane, tutar > 0)
-- [ ] Global exception handler (`IExceptionHandler`) ve `ProblemDetails` formatında hata dönüşü
-- [ ] Özel exception'lar: `NotFoundException`, `BusinessRuleException`
-- [ ] Serilog ile structured logging (konsol + dosya)
+- [x] Entity'leri doğrudan dönmeyi bırak: `CreateCompanyRequest`, `UpdateCompanyRequest`, `CompanyResponse` DTO'ları (record kullan)
+- [x] Mapping: elle mapping veya Mapster
+- [x] FluentValidation ile kurallar (ör. e-posta formatı, vergi no 10 hane, tutar > 0)
+- [x] Global exception handler (`IExceptionHandler`) ve `ProblemDetails` formatında hata dönüşü
+- [x] Özel exception'lar: `NotFoundException`, `BusinessRuleException`
+  _(Adım 5'te Result pattern ile değiştirildi: beklenen hatalar `Error.NotFound` / `Error.BusinessRule` olarak döner.)_
+- [x] Serilog ile structured logging (konsol + dosya)
 
 **Öğrenilen:** DTO neden gerekli (over-posting, döngüsel referans), validation, merkezi hata yönetimi, loglama.
 
@@ -145,16 +146,16 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** Kodu sürdürülebilir katmanlara ayırmak.
 
-- [ ] Projeleri oluştur:
+- [x] Projeleri oluştur:
   - `Crm.Domain` — entity'ler, enum'lar, domain kuralları (hiçbir şeye bağımlı değil)
   - `Crm.Application` — servisler/use case'ler, DTO'lar, validator'lar, interface'ler
   - `Crm.Infrastructure` — EF Core, DbContext, e-posta, dosya gibi dış dünya işleri
   - `Crm.Api` — controller'lar, middleware, Program.cs
-- [ ] Proje referanslarını doğru yöne kur (içe doğru bağımlılık)
-- [ ] Dependency Injection: Singleton / Scoped / Transient farkını deneyerek öğren
-- [ ] Her katman için `AddApplication()`, `AddInfrastructure()` extension metotları
+- [x] Proje referanslarını doğru yöne kur (içe doğru bağımlılık)
+- [x] Dependency Injection: Singleton / Scoped / Transient farkını deneyerek öğren
+- [x] Her katman için `AddApplication()`, `AddInfrastructure()` extension metotları
 - [ ] Opsiyonel: CQRS + MediatR (komut ve sorguları ayırma), pipeline behavior ile otomatik validation
-- [ ] Result pattern: iş kuralı hatalarında exception yerine `Result<T>` dön
+- [x] Result pattern: iş kuralı hatalarında exception yerine `Result<T>` dön
 
 **Öğrenilen:** SOLID, Clean/Onion Architecture, DI yaşam süreleri, CQRS, Repository pattern tartışması.
 
@@ -166,13 +167,13 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** Sisteme kimlik doğrulama eklemek.
 
-- [ ] ASP.NET Core Identity kurulumu (kendi `User` sınıfınla)
-- [ ] `POST /api/auth/register`, `POST /api/auth/login`
-- [ ] JWT access token üretimi (claim'ler: id, e-posta, rol)
-- [ ] Refresh token akışı (veritabanında sakla, süresi dolunca yenile, logout'ta iptal et)
-- [ ] `[Authorize]` ile endpoint'leri koru
-- [ ] Şifre politikası, hesap kilitleme (çok fazla hatalı giriş)
-- [ ] Mevcut kullanıcıyı servislerde alabilmek için `ICurrentUserService`
+- [x] ASP.NET Core Identity kurulumu (kendi `User` sınıfınla)
+- [x] `POST /api/auth/register`, `POST /api/auth/login`
+- [x] JWT access token üretimi (claim'ler: id, e-posta, rol)
+- [x] Refresh token akışı (veritabanında sakla, süresi dolunca yenile, logout'ta iptal et)
+- [x] `[Authorize]` ile endpoint'leri koru
+- [x] Şifre politikası, hesap kilitleme (çok fazla hatalı giriş)
+- [x] Mevcut kullanıcıyı servislerde alabilmek için `ICurrentUserService`
 
 **Öğrenilen:** Authentication vs authorization, hash'leme, JWT yapısı, token güvenliği, claim'ler.
 
@@ -184,15 +185,15 @@ AuditLog                — Tablo, kayıt id, eski değer, yeni değer, kim, ne 
 
 **Hedef:** "Herkes sadece görmesi gerekeni görür" kuralını uygulamak.
 
-- [ ] Roller: `Admin`, `SalesManager`, `SalesRep`
-- [ ] Policy-based authorization (`AddAuthorization` + policy'ler)
-- [ ] Kurallar:
+- [x] Roller: `Admin`, `SalesManager`, `SalesRep`
+- [x] Policy-based authorization (`AddAuthorization` + policy'ler)
+- [x] Kurallar:
   - Temsilci sadece sahibi olduğu firma ve fırsatları görür/düzenler
   - Müdür kendi ekibinin tüm kayıtlarını görür
   - Admin her şeyi görür, kullanıcı yönetir
-- [ ] Resource-based authorization (`IAuthorizationHandler`)
-- [ ] Kayıt sahibini değiştirme (fırsatı başka temsilciye atama)
-- [ ] Yetkisiz erişimde 403 dön
+- [x] Resource-based authorization (`IAuthorizationHandler`)
+- [x] Kayıt sahibini değiştirme (fırsatı başka temsilciye atama)
+- [x] Yetkisiz erişimde 403 dön
 
 **Öğrenilen:** Rol vs policy, resource-based yetkilendirme, multi-user sistemlerde veri izolasyonu.
 
