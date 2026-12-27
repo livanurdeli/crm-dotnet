@@ -449,7 +449,7 @@ Development'a özel kodlar değil.
   `X-Forwarded-For/Proto` → giriş rate limit'i gerçek istemci IP'sine göre çalışır, yoksa herkes Nginx'in IP'si olurdu).
 - **CI/CD:** `.github/workflows/ci.yml`: her push/PR'da Release derleme (`-warnaserror`) + tüm testler (Testcontainers runner'da
   çalışır) + kapsam artefaktı; `main`'de testler geçerse amd64+arm64 imajı `ghcr.io/<repo>/crm-api:{sha,latest}`.
-  Yerelde aynı komutlarla denendi (0 uyarı, 74 test geçti); GitHub'da henüz çalıştırılmadı (repo uzak sunucuya push edilmedi).
+  GitHub'da çalıştı: build + 74 test ~1 dk, amd64+arm64 imajı ~5 dk, imaj `ghcr.io/livanurdeli/crm-dotnet/crm-api`.
 - **Sunucu:** `deploy/docker-compose.prod.yml` (API portu dışarı kapalı, sadece Nginx 80/443), `deploy/nginx/crm.conf`
   (HTTPS, HSTS, SignalR WebSocket upgrade, 12 MB gövde, /hangfire kapalı), adım adım kurulum, sertifika, migration bundle,
   güncelleme/geri dönüş ve yedekleme: [docs/DEPLOY.md](docs/DEPLOY.md). Gerçek bir sunucuya dağıtım yapılmadı.
