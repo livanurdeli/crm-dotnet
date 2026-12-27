@@ -1,3 +1,5 @@
+using Crm.Domain.Enums;
+
 namespace Crm.Application.Deals;
 
 // PUT /api/deals/{id} — başlık, tutar, kişi, tarih. Firma değiştirilemez.
@@ -12,4 +14,4 @@ public record UpdateDealRequest(
     uint? Version);
 
 // PATCH /api/deals/{id}/stage  { "stage": "Lost", "lostReason": "Fiyat yüksek bulundu", "version": 123 }
-public record ChangeDealStageRequest(Crm.Domain.Enums.DealStage? Stage, string? LostReason, uint? Version);
+public record ChangeDealStageRequest(DealStage? Stage, string? LostReason, uint? Version);

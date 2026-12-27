@@ -1,4 +1,5 @@
 using Crm.Application.Common.Security;
+using Crm.Application.Common.Time;
 using Crm.Application.Dashboard;
 using Crm.Domain.Enums;
 using Crm.Infrastructure.Persistence;
@@ -12,7 +13,7 @@ namespace Crm.Infrastructure.Reporting;
 // Ayrıntılı açıklamalar ve denemeler: sql/04-raporlama-sql.sql
 public sealed class DashboardQueries(CrmDbContext db) : IDashboardQueries
 {
-    private const string TimeZone = "Europe/Istanbul";      // "Bu ay" Türkiye saatine göre
+    private const string TimeZone = BusinessTime.ZoneId;    // "Bu ay" Türkiye saatine göre (Application ile aynı tanım)
 
     public async Task<SalesSummaryResponse> GetSummaryAsync(AccessScope scope, string currency, CancellationToken ct)
     {

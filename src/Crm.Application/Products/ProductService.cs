@@ -25,8 +25,8 @@ public class ProductService(IAppDbContext db) : IProductService
         {
             Name = request.Name.Trim(),
             UnitPrice = request.UnitPrice,
-            VatRate = request.VatRate,
-            CreatedAt = DateTime.UtcNow
+            VatRate = request.VatRate
+            // CreatedAt/CreatedBy: AuditInterceptor doldurur
         };
         db.Products.Add(product);
         await db.SaveChangesAsync(ct);

@@ -1,7 +1,6 @@
 using Crm.Api.Common.Results;
 using Crm.Application.Common.Paging;
 using Crm.Application.Quotes;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Crm.Api.Controllers;
@@ -10,25 +9,20 @@ namespace Crm.Api.Controllers;
 // Kabul → fırsat otomatik "Kazanıldı" (outbox üzerinden, birkaç saniye içinde).
 [ApiController]
 [Route("api/quotes")]
-[Authorize]
 public class QuotesController(IQuoteService quotes) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PagedResult<QuoteListItemResponse>>> GetPage([FromQuery] QuoteListQuery query, CancellationToken ct) =>
-        Ok(await quotes.GetPageAsync(query, ct));
+    public async Task<PagedResult<QuoteListItemResponse>> GetPage([FromQuery] QuoteListQuery query, CancellationToken ct) =>
+        await quotes.GetPageAsync(query, ct);
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<QuoteResponse>> Get(int id, CancellationToken ct) =>
         (await quotes.GetByIdAsync(id, ct)).ToActionResult(this);
 
     [HttpPost]
-    public async Task<ActionResult<QuoteResponse>> Create(CreateQuoteRequest request, CancellationToken ct)
-    {
-        var result = await quotes.CreateAsync(request, ct);
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
-            : result.ToActionResult(this);
-    }
+    public async Task<ActionResult<QuoteResponse>> Create(CreateQuoteRequest request, CancellationToken ct) =>
+        (await quotes.CreateAsync(request, ct))
+            .ToActionResult(this, q => CreatedAtAction(nameof(Get), new { id = q.Id }, q));
 
     [HttpPut("{id:int}")]
     public async Task<ActionResult<QuoteResponse>> Update(int id, UpdateQuoteRequest request, CancellationToken ct) =>
@@ -41,16 +35,13 @@ public class QuotesController(IQuoteService quotes) : ControllerBase
     // PDF'i indir. Tarayıcıda açılsın diye "inline"; ?download=true ile indirme penceresi.
     [HttpGet("{id:int}/pdf")]
     public async Task<IActionResult> Pdf(int id, [FromQuery] bool download, CancellationToken ct)
-    {
-        var result = await quotes.GetPdfAsync(id, ct);
-        if (!result.IsSuccess)
-            return result.ToActionResult(this).Result!;
-        var (fileName, content) = result.Value;
-        if (download)
-            return File(content, "application/pdf", fileName);
-        Response.Headers.ContentDisposition = $"inline; filename=\"{fileName}\"";
-        return File(content, "application/pdf");
-    }
+        => (await quotes.GetPdfAsync(id, ct)).ToResponse(this, pdf =>
+        {
+            if (download)
+                return File(pdf.Content, ContentTypes.Pdf, pdf.FileName);
+            Response.Headers.ContentDisposition = $"inline; filename=\"{pdf.FileName}\"";
+            return File(pdf.Content, ContentTypes.Pdf);
+        });
 
     [HttpPost("{id:int}/send")]
     public async Task<ActionResult<QuoteResponse>> Send(int id, SendQuoteRequest request, CancellationToken ct) =>

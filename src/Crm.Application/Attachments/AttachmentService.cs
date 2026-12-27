@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Crm.Application.Common;
 using Crm.Application.Common.Abstractions;
 using Crm.Application.Common.Files;
 using Crm.Application.Common.Results;
@@ -112,11 +113,7 @@ public sealed class AttachmentService(
     }
 
     // Firma var mı (silinmiş değil) ve erişimim var mı? Ek yetkisi firmanın yetkisidir.
-    private async Task<Error?> CheckCompanyAsync(int companyId, CancellationToken ct)
-    {
-        var ownerId = await db.Companies.Where(c => c.Id == companyId).Select(c => (int?)c.OwnerId).FirstOrDefaultAsync(ct);
-        if (ownerId is null)
-            return Error.NotFound("Firma", companyId);
-        return await authorizer.CanAccessAsync(ownerId.Value, ct) ? null : Error.Forbidden();
-    }
+    // Kontrolün kendisi ReferenceChecks'te: kişi/fırsat/aktivite alt kaynaklarıyla aynı kural (kopya değil).
+    private Task<Error?> CheckCompanyAsync(int companyId, CancellationToken ct) =>
+        db.CheckCompanyRouteAsync(companyId, authorizer, ct);
 }

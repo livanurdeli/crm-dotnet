@@ -124,5 +124,6 @@ export async function download(path: string, fallbackName: string): Promise<void
   a.href = url
   a.download = name
   a.click()
-  URL.revokeObjectURL(url)
+  // Hemen revoke edilirse bazı tarayıcılar (Firefox, Safari) indirmeyi başlatamadan URL'i kaybeder
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }

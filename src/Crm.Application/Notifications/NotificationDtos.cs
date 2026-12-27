@@ -4,6 +4,10 @@ namespace Crm.Application.Notifications;
 
 public record NotificationResponse(long Id, string Type, string Title, string Message, string? Link, bool IsRead, DateTime CreatedAt);
 
+// Tipli yanıtlar: anonim nesne (Task<object>) OpenAPI dokümanında şemasız görünüyordu
+public record UnreadCountResponse(int Count);
+public record MarkAllReadResponse(int Updated);
+
 public sealed class NotificationListQuery : PageQuery
 {
     public bool UnreadOnly { get; init; }

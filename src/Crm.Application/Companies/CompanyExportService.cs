@@ -2,6 +2,7 @@ using Crm.Application.Common.Abstractions;
 using Crm.Application.Common.Results;
 using Crm.Application.Common.Security;
 using Crm.Application.Common.Spreadsheets;
+using Crm.Application.Common.Time;
 using Crm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,15 +49,14 @@ public sealed class CompanyExportService(
             return Error.BusinessRule($"Sonuç {MaxRows:N0} satırdan fazla; filtreleri daraltın (ör. sektör, sahip, tarih aralığı).");
 
         var names = await users.GetDisplayNamesAsync(rows.Select(r => r.OwnerId).Distinct().ToArray(), ct);
-        var istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
         var content = spreadsheet.Write("Firmalar", Columns, rows.Select(r => new object?[]
         {
             r.Id, r.Name, r.Industry, r.TaxNumber, r.Phone, r.Address,
             names.GetValueOrDefault(r.OwnerId, $"#{r.OwnerId}"), r.Contacts, r.OpenDeals,
-            TimeZoneInfo.ConvertTimeFromUtc(r.CreatedAt, istanbul)     // Excel'de saat dilimi yok: kullanıcının yerel saati
+            BusinessTime.ToLocal(r.CreatedAt)     // Excel'de saat dilimi yok: kullanıcının yerel saati
         }));
 
-        var stamp = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), istanbul).ToString("yyyyMMdd-HHmm");
+        var stamp = BusinessTime.Now(clock).ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture);
         return ($"firmalar-{stamp}.xlsx", content);
     }
 }

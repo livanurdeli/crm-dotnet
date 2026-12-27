@@ -1,10 +1,13 @@
 using System.Net;
+using Crm.Application.Common;
 using Crm.Application.Common.Abstractions;
 using Crm.Application.Common.Email;
 using Crm.Application.Common.Paging;
 using Crm.Application.Common.Results;
 using Crm.Application.Common.Security;
+using Crm.Application.Common.Time;
 using Crm.Domain.Entities;
+using Crm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Crm.Application.Quotes;
@@ -34,6 +37,7 @@ public sealed class QuoteService(
     TimeProvider clock) : IQuoteService
 {
     private const int DefaultValidityDays = 30;
+    private const decimal DefaultVatRate = 20m;          // Katalog dışı kalemde KDV verilmezse (Türkiye genel oranı)
 
     public async Task<PagedResult<QuoteListItemResponse>> GetPageAsync(QuoteListQuery query, CancellationToken ct)
     {
@@ -73,7 +77,7 @@ public sealed class QuoteService(
             return Error.Forbidden($"Fırsat (id: {request.DealId}) üzerinde yetkiniz yok.");
         if (deal.IsClosed)
             return Error.BusinessRule("Kapanmış fırsat için teklif oluşturulamaz.");
-        if (await CheckContactAsync(request.ContactId ?? deal.ContactId, deal.CompanyId, ct) is { } contactError)
+        if (await db.CheckContactInCompanyAsync(request.ContactId ?? deal.ContactId, deal.CompanyId, ct) is { } contactError)
             return contactError;
         var itemsResult = await BuildItemsAsync(request.Items, ct);
         if (!itemsResult.IsSuccess)
@@ -97,7 +101,7 @@ public sealed class QuoteService(
             return Error.NotFound("Teklif", id);
         if (!await authorizer.CanAccessAsync(quote.Deal.OwnerId, ct))
             return Error.Forbidden();
-        if (await CheckContactAsync(request.ContactId, quote.Deal.CompanyId, ct) is { } contactError)
+        if (await db.CheckContactInCompanyAsync(request.ContactId, quote.Deal.CompanyId, ct) is { } contactError)
             return contactError;
         var itemsResult = await BuildItemsAsync(request.Items, ct);
         if (!itemsResult.IsSuccess)
@@ -117,7 +121,7 @@ public sealed class QuoteService(
             return Error.NotFound("Teklif", id);
         if (!await authorizer.CanAccessAsync(quote.Deal.OwnerId, ct))
             return Error.Forbidden();
-        if (quote.Status != Domain.Enums.QuoteStatus.Draft)
+        if (quote.Status != QuoteStatus.Draft)
             return Error.Conflict("Sadece taslak teklif silinebilir; gönderilmiş teklif kayıt olarak kalmalı.");
         db.Quotes.Remove(quote);                // Soft delete
         await db.SaveChangesAsync(ct);
@@ -197,11 +201,6 @@ public sealed class QuoteService(
         return await query.FirstOrDefaultAsync(q => q.Id == id, ct);
     }
 
-    private async Task<Error?> CheckContactAsync(int? contactId, int companyId, CancellationToken ct) =>
-        contactId is null || await db.Contacts.AnyAsync(c => c.Id == contactId && c.CompanyId == companyId, ct)
-            ? null
-            : Error.BusinessRule($"Kişi (id: {contactId}) bulunamadı veya fırsatın firmasına ait değil.");
-
     // Kalemleri kur: ürün seçildiyse boş bırakılan açıklama/fiyat/KDV katalogdan gelir (o anki değer, sonra değişmez)
     private async Task<Result<List<QuoteItem>>> BuildItemsAsync(IReadOnlyList<QuoteItemRequest> items, CancellationToken ct)
     {
@@ -220,14 +219,13 @@ public sealed class QuoteService(
                 Description = (string.IsNullOrWhiteSpace(i.Description) ? product!.Name : i.Description).Trim(),
                 Quantity = i.Quantity,
                 UnitPrice = i.UnitPrice ?? product!.UnitPrice,
-                VatRate = i.VatRate ?? product?.VatRate ?? 20m,
+                VatRate = i.VatRate ?? product?.VatRate ?? DefaultVatRate,
                 DiscountRate = i.DiscountRate
             };
         }).ToList();
     }
 
-    private DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Istanbul).DateTime);
-    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+    private DateOnly Today() => BusinessTime.Today(clock);
 
     private static QuoteResponse ToResponse(Quote q) => new(
         q.Id, q.Number, q.Status, q.DealId, q.Deal.Title, q.Deal.CompanyId, q.Deal.Company.Name,

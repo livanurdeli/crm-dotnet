@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Crm.Application.Common.Paging;
 using Crm.Domain.Enums;
 using FluentValidation;
@@ -55,15 +56,27 @@ public class QuoteItemRequestValidator : AbstractValidator<QuoteItemRequest>
     }
 }
 
+// Create ve Update'in ortak gövde kuralları (not, kalem sayısı, her kalemin kuralları)
+internal static class QuoteRules
+{
+    public const int MaxItems = 200;
+
+    public static void AddQuoteBodyRules<T>(this AbstractValidator<T> v,
+        Expression<Func<T, string?>> notes, Expression<Func<T, IEnumerable<QuoteItemRequest>>> items)
+    {
+        v.RuleFor(notes).MaximumLength(2000);
+        v.RuleFor(items).NotEmpty().WithMessage("En az bir kalem olmalı.")
+            .Must(i => i is null || i.Count() <= MaxItems).WithMessage($"Bir teklifte en fazla {MaxItems} kalem olabilir.");
+        v.RuleForEach(items).SetValidator(new QuoteItemRequestValidator());
+    }
+}
+
 public class CreateQuoteRequestValidator : AbstractValidator<CreateQuoteRequest>
 {
     public CreateQuoteRequestValidator()
     {
         RuleFor(x => x.DealId).GreaterThan(0);
-        RuleFor(x => x.Notes).MaximumLength(2000);
-        RuleFor(x => x.Items).NotEmpty().WithMessage("En az bir kalem olmalı.");
-        RuleFor(x => x.Items.Count).LessThanOrEqualTo(200).When(x => x.Items is not null);
-        RuleForEach(x => x.Items).SetValidator(new QuoteItemRequestValidator());
+        this.AddQuoteBodyRules(x => x.Notes, x => x.Items);
     }
 }
 
@@ -71,9 +84,8 @@ public class UpdateQuoteRequestValidator : AbstractValidator<UpdateQuoteRequest>
 {
     public UpdateQuoteRequestValidator()
     {
-        RuleFor(x => x.Notes).MaximumLength(2000);
-        RuleFor(x => x.Items).NotEmpty().WithMessage("En az bir kalem olmalı.");
-        RuleForEach(x => x.Items).SetValidator(new QuoteItemRequestValidator());
+        // Önceden güncellemede 200 kalem sınırı yoktu: oluşturmada reddedilen istek PUT ile geçebiliyordu
+        this.AddQuoteBodyRules(x => x.Notes, x => x.Items);
         RuleFor(x => x.Version).NotNull().WithMessage("Version zorunlu: teklifi okuduğunuzdaki 'version' değerini gönderin.");
     }
 }

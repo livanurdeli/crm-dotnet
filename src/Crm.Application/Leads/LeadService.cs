@@ -66,8 +66,8 @@ public class LeadService(
             Title = request.Title.NullIfWhiteSpace(),
             Source = request.Source.NullIfWhiteSpace(),
             Notes = request.Notes.NullIfWhiteSpace(),
-            OwnerId = currentUser.Id,
-            CreatedAt = clock.GetUtcNow().UtcDateTime
+            OwnerId = currentUser.Id
+            // CreatedAt/CreatedBy: AuditInterceptor doldurur (diğer servislerle aynı)
         };
         db.Leads.Add(lead);
         await db.SaveChangesAsync(ct);
@@ -177,7 +177,7 @@ public class LeadService(
         int? dealId = null;
         if (request.Deal is { } d)
         {
-            var deal = Deal.Open(companyId, contact.Id, d.Title.Trim(), d.Amount, d.Currency ?? "TRY",
+            var deal = Deal.Open(companyId, contact.Id, d.Title.Trim(), d.Amount, d.Currency ?? Currencies.Default,
                                  d.ExpectedCloseDate, lead.OwnerId, now);
             db.Deals.Add(deal);
             await db.SaveChangesAsync(ct);

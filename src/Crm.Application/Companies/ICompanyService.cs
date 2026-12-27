@@ -1,3 +1,4 @@
+using Crm.Application.Auditing;
 using Crm.Application.Common.Ownership;
 using Crm.Application.Common.Paging;
 using Crm.Application.Common.Results;
@@ -16,5 +17,5 @@ public interface ICompanyService
     Task<Result> UpdateAsync(int id, UpdateCompanyRequest request, CancellationToken ct);
     Task<Result> AssignOwnerAsync(int id, AssignOwnerRequest request, CancellationToken ct);
     Task<Result> DeleteAsync(int id, CancellationToken ct);
-    Task<Result<IReadOnlyList<Auditing.AuditEntryResponse>>> GetHistoryAsync(int id, CancellationToken ct);
+    Task<Result<IReadOnlyList<AuditEntryResponse>>> GetHistoryAsync(int id, CancellationToken ct);
 }

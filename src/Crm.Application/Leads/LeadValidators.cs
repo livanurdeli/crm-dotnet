@@ -1,4 +1,5 @@
 using Crm.Application.Common.Paging;
+using Crm.Application.Common.Validation;
 using FluentValidation;
 
 namespace Crm.Application.Leads;
@@ -40,15 +41,11 @@ public class ConvertLeadRequestValidator : AbstractValidator<ConvertLeadRequest>
     {
         RuleFor(x => x.ExistingCompanyId).GreaterThan(0).When(x => x.ExistingCompanyId is not null);
         RuleFor(x => x.Industry).MaximumLength(100);
-        RuleFor(x => x.TaxNumber)
-            .Matches(@"^\d{10}$").WithMessage("Vergi numarası tam 10 rakamdan oluşmalı.")
-            .When(x => !string.IsNullOrWhiteSpace(x.TaxNumber));
+        RuleFor(x => x.TaxNumber).ValidTaxNumber();
+        // Fırsat kuralları POST /api/deals ile aynı (ortak kurallar: CommonRules)
         RuleFor(x => x.Deal!.Title).NotEmpty().MaximumLength(200).When(x => x.Deal is not null);
-        RuleFor(x => x.Deal!.Amount).GreaterThan(0).PrecisionScale(18, 2, true).When(x => x.Deal is not null);
-        RuleFor(x => x.Deal!.Currency)
-            .Must(c => c is null || new[] { "TRY", "USD", "EUR" }.Contains(c))
-            .WithMessage("Para birimi şunlardan biri olmalı: TRY, USD, EUR.")
-            .When(x => x.Deal is not null);
+        RuleFor(x => x.Deal!.Amount).ValidAmount().When(x => x.Deal is not null);
+        RuleFor(x => x.Deal!.Currency).ValidCurrency().When(x => x.Deal is not null);
     }
 }
 

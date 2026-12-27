@@ -3,7 +3,7 @@ using Crm.Domain.Common;
 namespace Crm.Domain.Entities;
 
 // Company = CRM'deki "Firma" kaydı (entity): veritabanındaki "companies" tablosunun bir satırı.
-// API'ye doğrudan açılmaz; dışarıyla Contracts/Companies altındaki DTO'lar konuşur.
+// API'ye doğrudan açılmaz; dışarıyla Application/Companies altındaki DTO'lar konuşur.
 public class Company : SoftDeletableEntity, IHasOwner
 {
     public string Name { get; set; } = "";      // Firma adı; null olmasın diye boş string ile başlatıyoruz

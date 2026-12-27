@@ -73,8 +73,8 @@ public class ContactService(IAppDbContext db, IAccessScopeProvider scopes, IReso
             LastName = request.LastName.Trim(),
             Title = request.Title.NullIfWhiteSpace(),
             Email = request.Email.NullIfWhiteSpace(),
-            Phone = request.Phone.NullIfWhiteSpace(),
-            CreatedAt = DateTime.UtcNow
+            Phone = request.Phone.NullIfWhiteSpace()
+            // CreatedAt/CreatedBy: AuditInterceptor doldurur (TimeProvider ile; DateTime.UtcNow test edilemez)
         };
         db.Contacts.Add(contact);
         await db.SaveChangesAsync(ct);
@@ -121,11 +121,15 @@ public class ContactService(IAppDbContext db, IAccessScopeProvider scopes, IReso
         return await authorizer.CanAccessAsync(companyOwnerId.Value, ct) ? null : Error.Forbidden();
     }
 
+    // Koşul C#'ta kurulur (admin'e filtre yok): "WHERE @all OR ..." parametreli OR'u PostgreSQL'in planlaması zordur
+    // (bkz. QueryableSecurityExtensions.VisibleTo). ActivityService de aynı kalıbı kullanır.
     private async Task<IQueryable<Contact>> VisibleContactsAsync(CancellationToken ct)
     {
         var scope = await scopes.GetAsync(ct);
-        var all = scope.All;
+        var contacts = db.Contacts.AsNoTracking();
+        if (scope.All)
+            return contacts;
         var ownerIds = scope.OwnerIds;
-        return db.Contacts.AsNoTracking().Where(c => all || ownerIds.Contains(c.Company.OwnerId));
+        return contacts.Where(c => ownerIds.Contains(c.Company.OwnerId));
     }
 }

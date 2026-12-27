@@ -25,8 +25,8 @@ export interface PagedResult<T> {
   pageSize: number
   totalCount: number
   totalPages: number
-  hasNext: boolean
-  hasPrevious: boolean
+  hasNextPage: boolean // API'deki PagedResult ile aynı ad (önceden hasNext/hasPrevious yazılıydı → sayfalama butonları hep pasifti)
+  hasPreviousPage: boolean
 }
 
 export interface CompanyListItem {

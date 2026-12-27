@@ -1,3 +1,4 @@
+using Crm.Application.Common.Time;
 using Crm.Application.Jobs;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -33,7 +34,7 @@ public static class HangfireSetup
     // Tekrarlayan işler. Cron: "dakika saat gün ay haftanın-günü". AddOrUpdate idempotent: her açılışta aynı id ile günceller.
     public static void RegisterRecurringJobs(IRecurringJobManager jobs)
     {
-        var istanbul = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul") };
+        var istanbul = new RecurringJobOptions { TimeZone = BusinessTime.Zone };
 
         jobs.AddOrUpdate<DailyAgendaJob>("daily-agenda", j => j.RunAsync(CancellationToken.None), "0 9 * * *", istanbul);       // Her gün 09:00
         jobs.AddOrUpdate<OverdueDealsJob>("overdue-deals", j => j.RunAsync(CancellationToken.None), "30 0 * * *", istanbul);    // Her gün 00:30

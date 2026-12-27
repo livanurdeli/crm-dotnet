@@ -3,6 +3,7 @@ using System.Text;
 using Crm.Application.Common.Abstractions;
 using Crm.Application.Common.Email;
 using Crm.Application.Common.Security;
+using Crm.Application.Common.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -15,9 +16,9 @@ public sealed class DailyAgendaJob(
     public async Task RunAsync(CancellationToken ct)
     {
         // "Bugün" Türkiye'de bugün: 00:00–24:00 TSİ aralığını UTC'ye çevir (veritabanında UTC saklanıyor)
-        var localToday = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Istanbul).Date;
-        var fromUtc = TimeZoneInfo.ConvertTimeToUtc(localToday, Istanbul);
-        var toUtc = TimeZoneInfo.ConvertTimeToUtc(localToday.AddDays(1), Istanbul);
+        var localToday = BusinessTime.Now(clock).Date;
+        var fromUtc = BusinessTime.ToUtc(localToday);
+        var toUtc = BusinessTime.ToUtc(localToday.AddDays(1));
 
         var activities = await db.Activities.AsNoTracking()
             .Where(a => !a.IsCompleted && a.DueAt >= fromUtc && a.DueAt < toUtc)
@@ -37,7 +38,7 @@ public sealed class DailyAgendaJob(
             var html = new StringBuilder()
                 .Append($"<p>Günaydın {WebUtility.HtmlEncode(user.FullName)}, bugün {group.Count()} aktiviteniz var:</p><table cellpadding=\"6\">");
             foreach (var a in group)
-                html.Append($"<tr><td><b>{TimeZoneInfo.ConvertTimeFromUtc(a.DueAt, Istanbul):HH:mm}</b></td>")
+                html.Append($"<tr><td><b>{BusinessTime.ToLocal(a.DueAt):HH:mm}</b></td>")
                     .Append($"<td>{a.Type}</td><td>{WebUtility.HtmlEncode(a.Subject)}</td><td>{WebUtility.HtmlEncode(a.CompanyName)}</td></tr>");
             html.Append("</table>");
             await email.SendAsync(new EmailMessage(to, $"Bugünkü aktiviteleriniz ({localToday:dd.MM.yyyy})", html.ToString()), ct);
@@ -45,6 +46,4 @@ public sealed class DailyAgendaJob(
         }
         logger.LogInformation("Günlük ajanda: {Users} kullanıcıya e-posta gönderildi ({Activities} aktivite)", sent, activities.Count);
     }
-
-    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 }

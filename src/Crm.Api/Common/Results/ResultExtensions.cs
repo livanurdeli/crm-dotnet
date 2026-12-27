@@ -16,6 +16,11 @@ public static class ResultExtensions
     public static ActionResult<T> ToActionResult<T>(this Result<T> result, ControllerBase controller, Func<T, ActionResult> onSuccess) =>
         result.IsSuccess ? onSuccess(result.Value) : controller.ToProblem(result.Error!);
 
+    // Değer yerine başka bir yanıt (dosya indirme: File(...), 202 Accepted...) dönen action'lar için.
+    // Önceden controller'larda "result.ToActionResult(this).Result!" ile hata yanıtı elle çıkarılıyordu.
+    public static IActionResult ToResponse<T>(this Result<T> result, ControllerBase controller, Func<T, IActionResult> onSuccess) =>
+        result.IsSuccess ? onSuccess(result.Value) : controller.ToProblem(result.Error!);
+
     // Değer dönmeyen işlemler (PUT, DELETE): başarılıysa 204
     public static IActionResult ToActionResult(this Result result, ControllerBase controller) =>
         result.IsSuccess ? controller.NoContent() : controller.ToProblem(result.Error!);

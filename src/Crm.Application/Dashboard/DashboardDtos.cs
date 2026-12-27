@@ -1,3 +1,5 @@
+using Crm.Application.Common;
+using Crm.Application.Common.Validation;
 using Crm.Domain.Enums;
 using FluentValidation;
 
@@ -48,38 +50,37 @@ public record MonthlyTrendResponse(
 
 public sealed class DashboardQuery
 {
-    public string Currency { get; init; } = "TRY";
+    public string Currency { get; init; } = Currencies.Default;
 }
 
 public sealed class FunnelQuery
 {
-    public string Currency { get; init; } = "TRY";
+    public string Currency { get; init; } = Currencies.Default;
     public int Months { get; init; } = 12;
 }
 
 public sealed class LeaderboardQuery
 {
-    public string Currency { get; init; } = "TRY";
+    public string Currency { get; init; } = Currencies.Default;
     public string Period { get; init; } = "month";      // month | quarter | year
 }
 
 internal static class DashboardRules
 {
-    public static readonly string[] Currencies = ["TRY", "USD", "EUR"];
     public static readonly string[] Periods = ["month", "quarter", "year"];
 }
 
 public class DashboardQueryValidator : AbstractValidator<DashboardQuery>
 {
     public DashboardQueryValidator() =>
-        RuleFor(x => x.Currency).Must(c => DashboardRules.Currencies.Contains(c)).WithMessage("Para birimi TRY, USD veya EUR olmalı.");
+        RuleFor(x => x.Currency).RequiredCurrency();
 }
 
 public class FunnelQueryValidator : AbstractValidator<FunnelQuery>
 {
     public FunnelQueryValidator()
     {
-        RuleFor(x => x.Currency).Must(c => DashboardRules.Currencies.Contains(c)).WithMessage("Para birimi TRY, USD veya EUR olmalı.");
+        RuleFor(x => x.Currency).RequiredCurrency();
         RuleFor(x => x.Months).InclusiveBetween(1, 36);
     }
 }
@@ -88,7 +89,7 @@ public class LeaderboardQueryValidator : AbstractValidator<LeaderboardQuery>
 {
     public LeaderboardQueryValidator()
     {
-        RuleFor(x => x.Currency).Must(c => DashboardRules.Currencies.Contains(c)).WithMessage("Para birimi TRY, USD veya EUR olmalı.");
+        RuleFor(x => x.Currency).RequiredCurrency();
         RuleFor(x => x.Period).Must(p => DashboardRules.Periods.Contains(p)).WithMessage("Dönem month, quarter veya year olmalı.");
     }
 }

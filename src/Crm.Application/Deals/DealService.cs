@@ -4,6 +4,7 @@ using Crm.Application.Common.Ownership;
 using Crm.Application.Common.Paging;
 using Crm.Application.Common.Results;
 using Crm.Application.Common.Security;
+using Crm.Application.Common.Time;
 using Crm.Domain.Entities;
 using Crm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +20,6 @@ public class DealService(
     OwnerAssignment ownerAssignment,
     TimeProvider clock) : IDealService
 {
-    private const string DefaultCurrency = "TRY";
-
     // Fırsat listesi: aşama, tutar aralığı, para birimi, kapanış tarihi, sahip, firma ve başlık filtreleri.
     public async Task<PagedResult<DealResponse>> GetPageAsync(DealListQuery query, CancellationToken ct)
     {
@@ -110,7 +109,7 @@ public class DealService(
             return contactError;
 
         var deal = Deal.Open(request.CompanyId, request.ContactId, request.Title.Trim(), request.Amount,
-            request.Currency ?? DefaultCurrency, request.ExpectedCloseDate, currentUser.Id, clock.GetUtcNow().UtcDateTime);
+            request.Currency ?? Currencies.Default, request.ExpectedCloseDate, currentUser.Id, clock.GetUtcNow().UtcDateTime);
         db.Deals.Add(deal);
         await db.SaveChangesAsync(ct);
         return await GetByIdAsync(deal.Id, ct);
@@ -133,10 +132,12 @@ public class DealService(
         deal.ContactId = request.ContactId;
         deal.Title = request.Title.Trim();
         deal.Amount = request.Amount;
-        deal.Currency = request.Currency ?? DefaultCurrency;
+        deal.Currency = request.Currency ?? Currencies.Default;
         deal.ExpectedCloseDate = request.ExpectedCloseDate;
-        if (deal.IsOverdue && (request.ExpectedCloseDate is null || request.ExpectedCloseDate >= DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)))
-            deal.IsOverdue = false;             // Tarih ileri alındı: gece job'ını beklemeden işareti kaldır
+        // Tarih ileri alındı: gece job'ını beklemeden işareti kaldır. "Bugün" OverdueDealsJob ile AYNI takvime göre (TSİ);
+        // önceden UTC tarih kullanılıyordu ve gece 00:00–03:00 arası job ile servis farklı gün görüyordu.
+        if (deal.IsOverdue && (request.ExpectedCloseDate is null || request.ExpectedCloseDate >= BusinessTime.Today(clock)))
+            deal.IsOverdue = false;
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }

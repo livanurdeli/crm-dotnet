@@ -2,7 +2,7 @@ using Crm.Domain.Common;
 
 namespace Crm.Domain.Entities;
 
-// Product = Satılan ürün/hizmet. Şimdilik bağımsız; Adım 13'te teklif kalemleri (QuoteItem) buna bağlanacak.
+// Product = Satılan ürün/hizmet. Teklif kalemleri (QuoteItem.ProductId) katalogdan seçildiyse buna bağlanır.
 public class Product : AuditableEntity
 {
     public string Name { get; set; } = "";

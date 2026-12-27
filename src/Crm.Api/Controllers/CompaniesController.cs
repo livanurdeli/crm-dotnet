@@ -1,6 +1,7 @@
 using Crm.Application.Common.Paging;
 using Crm.Api.Common.Results;
 using Crm.Api.Common.Security;
+using Crm.Application.Auditing;
 using Crm.Application.Common.Ownership;
 using Crm.Application.Companies;
 using Microsoft.AspNetCore.Authorization;
@@ -31,12 +32,8 @@ public class CompaniesController(ICompanyService companies) : ControllerBase
     // [FromServices]: sadece bu action'ın kullandığı servis; constructor'ı şişirmez.
     [HttpGet("export")]
     public async Task<IActionResult> Export([FromQuery] CompanyListQuery query, [FromServices] ICompanyExportService export, CancellationToken ct)
-    {
-        var result = await export.ExportAsync(query, ct);
-        if (!result.IsSuccess)
-            return result.ToActionResult(this).Result!;
-        return File(result.Value.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", result.Value.FileName);
-    }
+        => (await export.ExportAsync(query, ct))
+            .ToResponse(this, file => File(file.Content, ContentTypes.Xlsx, file.FileName));
 
     // POST /api/companies/bulk/assign-owner {companyIds:[...], ownerId} — ExecuteUpdate ile tek UPDATE (müdür/admin)
     [HttpPost("bulk/assign-owner")]
@@ -69,7 +66,7 @@ public class CompaniesController(ICompanyService companies) : ControllerBase
 
     // GET /api/companies/5/history — değişiklik geçmişi (audit log): kim, ne zaman, hangi alan neyden neye
     [HttpGet("{id:int}/history")]
-    public async Task<ActionResult<IReadOnlyList<Crm.Application.Auditing.AuditEntryResponse>>> GetHistory(int id, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<AuditEntryResponse>>> GetHistory(int id, CancellationToken ct)
         => (await companies.GetHistoryAsync(id, ct)).ToActionResult(this);
 
     // DELETE /api/companies/5 — fırsatı varsa 409. Soft delete: çöp kutusundan geri getirilebilir

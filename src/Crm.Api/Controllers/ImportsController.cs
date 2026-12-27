@@ -13,10 +13,8 @@ namespace Crm.Api.Controllers;
 [Route("api/imports")]
 public class ImportsController(IImportService imports) : ControllerBase
 {
-    private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     [HttpGet("companies/template")]
-    public IActionResult Template() => File(imports.GetCompanyTemplate(), Xlsx, "firma-ice-aktarma-sablonu.xlsx");
+    public IActionResult Template() => File(imports.GetCompanyTemplate(), ContentTypes.Xlsx, "firma-ice-aktarma-sablonu.xlsx");
 
     // RequestSizeLimit: gövde bu sınırı aşarsa Kestrel okumayı keser (dosya diske/belleğe hiç alınmaz) → 413.
     // RequestFormLimits: multipart içindeki dosya bölümünün sınırı (varsayılanı 128 MB).
@@ -41,11 +39,7 @@ public class ImportsController(IImportService imports) : ControllerBase
         (await imports.GetAsync(id, ct)).ToActionResult(this);
 
     [HttpGet("{id:int}/errors")]
-    public async Task<IActionResult> Errors(int id, CancellationToken ct)
-    {
-        var result = await imports.GetErrorReportAsync(id, ct);
-        return result.IsSuccess
-            ? File(result.Value, Xlsx, $"ice-aktarma-{id}-hatalar.xlsx")
-            : result.ToActionResult(this).Result!;
-    }
+    public async Task<IActionResult> Errors(int id, CancellationToken ct) =>
+        (await imports.GetErrorReportAsync(id, ct))
+            .ToResponse(this, content => File(content, ContentTypes.Xlsx, $"ice-aktarma-{id}-hatalar.xlsx"));
 }

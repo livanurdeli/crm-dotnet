@@ -54,8 +54,6 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options)
         // Yeni entity eklerken buraya dokunmaya gerek yok (Open/Closed).
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CrmDbContext).Assembly);
 
-        // Kolon adları: TÜM tablolarda C# adının snake_case hâli (CreatedAt → created_at, PasswordHash → password_hash).
-        // Her property için tek tek HasColumnName yazmak yerine kural tek yerde.
         // ---------- Soft delete: global query filter ----------
         // SoftDeletableEntity'den türeyen HER entity'ye "WHERE is_deleted = false" ekle. Tek tek yazmak yerine döngü:
         // yeni bir soft-deletable entity eklenince filtre kendiliğinden gelir. Silinenleri görmek: IgnoreQueryFilters().
@@ -68,6 +66,9 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options)
             modelBuilder.Entity(entityType.ClrType).Property(nameof(SoftDeletableEntity.IsDeleted)).HasDefaultValue(false);
         }
 
+        // ---------- Kolon adları ----------
+        // TÜM tablolarda C# adının snake_case hâli (CreatedAt → created_at, PasswordHash → password_hash).
+        // Her property için tek tek HasColumnName yazmak yerine kural tek yerde.
         // Configuration'da HasColumnName ile açıkça ad verilmiş kolonlara dokunma (ör. Deal.Version → xmin).
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())

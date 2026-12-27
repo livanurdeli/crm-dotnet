@@ -11,9 +11,11 @@ namespace Crm.Infrastructure.Files;
 public sealed partial class LocalFileStorage : IFileStorage
 {
     private readonly string _root;
+    private readonly TimeProvider _clock;
 
-    public LocalFileStorage(IConfiguration configuration, IHostEnvironment environment)
+    public LocalFileStorage(IConfiguration configuration, IHostEnvironment environment, TimeProvider clock)
     {
+        _clock = clock;
         var configured = configuration["Storage:LocalPath"];
         _root = Path.GetFullPath(string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(environment.ContentRootPath, "App_Data", "uploads")
@@ -25,7 +27,7 @@ public sealed partial class LocalFileStorage : IFileStorage
     {
         if (!ExtensionPattern().IsMatch(extension))
             throw new ArgumentException("Geçersiz uzantı.", nameof(extension));
-        var now = DateTime.UtcNow;
+        var now = _clock.GetUtcNow().UtcDateTime;
         var key = $"{now:yyyy}/{now:MM}/{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
         var path = PathFor(key);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

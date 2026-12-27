@@ -17,8 +17,8 @@ public class NotificationsController(INotificationService notifications) : Contr
 
     // GET /api/notifications/unread-count — zildeki sayı
     [HttpGet("unread-count")]
-    public async Task<object> GetUnreadCount(CancellationToken ct)
-        => new { count = await notifications.GetUnreadCountAsync(ct) };
+    public async Task<UnreadCountResponse> GetUnreadCount(CancellationToken ct)
+        => new(await notifications.GetUnreadCountAsync(ct));
 
     // POST /api/notifications/5/read
     [HttpPost("{id:long}/read")]
@@ -27,6 +27,6 @@ public class NotificationsController(INotificationService notifications) : Contr
 
     // POST /api/notifications/read-all
     [HttpPost("read-all")]
-    public async Task<object> MarkAllRead(CancellationToken ct)
-        => new { updated = await notifications.MarkAllReadAsync(ct) };
+    public async Task<MarkAllReadResponse> MarkAllRead(CancellationToken ct)
+        => new(await notifications.MarkAllReadAsync(ct));
 }

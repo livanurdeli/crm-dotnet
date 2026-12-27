@@ -18,12 +18,13 @@ public sealed class UserService(
     public async Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken ct)
     {
         var scope = await scopes.GetAsync(ct);      // Admin: herkes, müdür: kendisi + ekibi, temsilci: kendisi
-        var all = scope.All;
-        var ids = scope.OwnerIds;
-        return await UsersWithRole(db.Users
-                .Where(u => all || ids.Contains(u.Id))
-                .OrderBy(u => u.FirstName).ThenBy(u => u.LastName))
-            .ToListAsync(ct);
+        IQueryable<AppUser> visible = db.Users;
+        if (!scope.All)
+        {
+            var ids = scope.OwnerIds;               // Koşul C#'ta: admin'e filtre yok (bkz. QueryableSecurityExtensions)
+            visible = visible.Where(u => ids.Contains(u.Id));
+        }
+        return await UsersWithRole(visible.OrderBy(u => u.FirstName).ThenBy(u => u.LastName)).ToListAsync(ct);
     }
 
     public async Task<Result<UserResponse>> GetByIdAsync(int id, CancellationToken ct)
@@ -46,14 +47,21 @@ public sealed class UserService(
         if (user is null)
             return Error.NotFound("Kullanıcı", id);
 
-        // Her kullanıcının TEK rolü var: eskileri kaldır, yenisini ekle
+        // Her kullanıcının TEK rolü var: eskileri kaldır, yenisini ekle. Üç adım TEK transaction'da ve her adımın sonucu
+        // kontrol ediliyor: önceden sonuçlar yok sayılıyordu; ekleme başarısız olursa kullanıcı rolsüz kalabiliyordu.
         var current = await userManager.GetRolesAsync(user);
-        await userManager.RemoveFromRolesAsync(user, current);
-        await userManager.AddToRoleAsync(user, request.Role);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var removed = await userManager.RemoveFromRolesAsync(user, current);
+        if (!removed.Succeeded)
+            return IdentityErrors.ToBusinessRule(removed);
+        var added = await userManager.AddToRoleAsync(user, request.Role);
+        if (!added.Succeeded)
+            return IdentityErrors.ToBusinessRule(added);
 
         // Müdürlükten alınan kişinin ekibi dağılır: ona bağlı temsilcilerin müdür bağlantısını kaldır
         if (current.Contains(Roles.SalesManager) && request.Role != Roles.SalesManager)
             await db.Users.Where(u => u.ManagerId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.ManagerId, (int?)null), ct);
+        await transaction.CommitAsync(ct);
 
         // Not: kullanıcının elindeki access token eski rolü 15 dk'ya kadar taşır; yeni rol bir sonraki yenilemede gelir.
         return Result.Success();

@@ -14,6 +14,4 @@ public class RefreshToken
 
     public DateTime? RevokedAt { get; set; }            // Logout veya yenileme sonrası doldurulur
     public string? ReplacedByTokenHash { get; set; }    // Yenilemede yerine geçen token (zinciri izlemek için)
-
-    public bool IsActive(DateTime now) => RevokedAt is null && ExpiresAt > now;
 }

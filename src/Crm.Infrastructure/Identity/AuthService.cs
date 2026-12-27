@@ -30,15 +30,22 @@ public sealed class AuthService(
             LastName = request.LastName.Trim()
         };
 
+        // Kullanıcı + rol TEK transaction'da: rol eklenemezse (ör. roller seed edilmemiş) rolsüz kullanıcı kalmasın.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
         // CreateAsync şifreyi hash'ler (PBKDF2, rastgele salt, 100.000+ tur). Düz şifre hiçbir yerde saklanmaz.
         var created = await userManager.CreateAsync(user, request.Password);
         if (!created.Succeeded)
             return ToValidationError(created);
 
         // Kendi kendine kayıt olan herkes temsilci olarak başlar; müdür/admin rolünü sadece Admin verir.
-        await userManager.AddToRoleAsync(user, Roles.SalesRep);
+        var roleAdded = await userManager.AddToRoleAsync(user, Roles.SalesRep);
+        if (!roleAdded.Succeeded)
+            throw new InvalidOperationException($"Yeni kullanıcıya rol atanamadı: {string.Join(" ", roleAdded.Errors.Select(e => e.Description))}");
+        var response = await IssueTokensAsync(user, Roles.SalesRep, ct);
+        await transaction.CommitAsync(ct);
         logger.LogInformation("Yeni kullanıcı kaydı: {UserId}", user.Id);
-        return await IssueTokensAsync(user, Roles.SalesRep, ct);
+        return response;
     }
 
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken ct)

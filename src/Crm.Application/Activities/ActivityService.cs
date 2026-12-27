@@ -58,9 +58,10 @@ public class ActivityService(IAppDbContext db, IAccessScopeProvider scopes, IRes
         var activities = await db.Activities
             .AsNoTracking()
             .Where(a => a.CompanyId == companyId)
-            .OrderBy(a => a.DueAt)
+            .OrderBy(a => a.DueAt).ThenBy(a => a.Id)
+            .Select(ActivityResponse.Projection)            // Sadece gereken kolonlar (diğer listelerdeki gibi)
             .ToListAsync(ct);
-        return activities.Select(ActivityResponse.FromEntity).ToList();
+        return activities;
     }
 
     public async Task<Result<ActivityResponse>> GetByIdAsync(int id, CancellationToken ct)
@@ -91,8 +92,8 @@ public class ActivityService(IAppDbContext db, IAccessScopeProvider scopes, IRes
             Subject = request.Subject.Trim(),
             Notes = request.Notes.NullIfWhiteSpace(),
             DueAt = request.DueAt.ToUniversalTime(),    // "+03:00" ile geldiyse UTC'ye çevir; zaten UTC ise değişmez
-            IsCompleted = false,
-            CreatedAt = DateTime.UtcNow
+            IsCompleted = false
+            // CreatedAt/CreatedBy: AuditInterceptor doldurur
         };
         db.Activities.Add(activity);
         await db.SaveChangesAsync(ct);

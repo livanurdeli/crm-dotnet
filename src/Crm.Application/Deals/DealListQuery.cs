@@ -1,4 +1,5 @@
 using Crm.Application.Common.Paging;
+using Crm.Application.Common.Validation;
 using Crm.Domain.Enums;
 using FluentValidation;
 

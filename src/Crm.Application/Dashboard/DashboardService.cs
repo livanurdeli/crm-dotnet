@@ -1,4 +1,5 @@
 using Crm.Application.Common.Security;
+using Crm.Application.Common.Time;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 
@@ -93,18 +94,15 @@ public sealed class DashboardService(
 
     private DateTime PeriodStart(string period)
     {
-        var tr = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Istanbul);
+        var tr = BusinessTime.Now(clock);            // "Bu ay" Türkiye saatine göre
         var local = period switch
         {
             "year" => new DateTime(tr.Year, 1, 1),
             "quarter" => new DateTime(tr.Year, (tr.Month - 1) / 3 * 3 + 1, 1),
             _ => new DateTime(tr.Year, tr.Month, 1)
         };
-        return TimeZoneInfo.ConvertTimeToUtc(local, Istanbul);
+        return BusinessTime.ToUtc(local);
     }
-
-    // "Bu ay" Türkiye saatine göre: 1 Ocak 00:30 (TSİ) UTC'de hâlâ 31 Aralık'tır
-    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     private void Miss(string kind) => logger.LogInformation("Dashboard cache MISS: {Kind} veritabanından hesaplanıyor", kind);
 }

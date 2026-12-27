@@ -26,37 +26,3 @@ public class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         e.HasIndex(q => new { q.DealId, q.IssueDate });
     }
 }
-
-public class QuoteItemConfiguration : IEntityTypeConfiguration<QuoteItem>
-{
-    public void Configure(EntityTypeBuilder<QuoteItem> e)
-    {
-        e.ToTable("quote_items");
-        e.Property(i => i.Description).HasMaxLength(500);
-        e.Property(i => i.Quantity).HasPrecision(18, 3);    // 2,5 saat, 1,250 kg...
-        e.Property(i => i.DiscountRate).HasPrecision(5, 2);
-        e.Property(i => i.VatRate).HasPrecision(5, 2);
-        foreach (var p in new[] { nameof(QuoteItem.UnitPrice), nameof(QuoteItem.LineGross), nameof(QuoteItem.LineDiscount),
-                                  nameof(QuoteItem.LineNet), nameof(QuoteItem.LineVat), nameof(QuoteItem.LineTotal) })
-            e.Property(p).HasPrecision(18, 2);
-        e.HasOne<Product>().WithMany().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.SetNull);
-        e.HasIndex(i => new { i.QuoteId, i.LineNo }).IsUnique();
-    }
-}
-
-// Yıl başına sayaç satırı: (2027, 41) → sıradaki teklif TKL-2027-0042
-public class QuoteNumberSequence
-{
-    public int Year { get; set; }
-    public int LastValue { get; set; }
-}
-
-public class QuoteNumberSequenceConfiguration : IEntityTypeConfiguration<QuoteNumberSequence>
-{
-    public void Configure(EntityTypeBuilder<QuoteNumberSequence> e)
-    {
-        e.ToTable("quote_number_sequences");
-        e.HasKey(s => s.Year);
-        e.Property(s => s.Year).ValueGeneratedNever();
-    }
-}

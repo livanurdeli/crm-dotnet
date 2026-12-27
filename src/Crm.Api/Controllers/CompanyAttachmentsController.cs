@@ -30,11 +30,11 @@ public class CompanyAttachmentsController(IAttachmentService attachments) : Cont
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Download(int companyId, int id, CancellationToken ct)
     {
-        var result = await attachments.DownloadAsync(companyId, id, ct);
-        if (!result.IsSuccess)
-            return result.ToActionResult(this).Result!;
-        Response.Headers.XContentTypeOptions = "nosniff";
-        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);   // Stream'i ASP.NET kapatır
+        return (await attachments.DownloadAsync(companyId, id, ct)).ToResponse(this, file =>
+        {
+            Response.Headers.XContentTypeOptions = "nosniff";
+            return File(file.Content, file.ContentType, file.FileName);   // Stream'i ASP.NET kapatır
+        });
     }
 
     [HttpDelete("{id:int}")]

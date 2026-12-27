@@ -133,9 +133,9 @@ export function CompaniesPage() {
 
       {data && data.totalPages > 1 && (
         <nav className="pager" aria-label="Sayfalar">
-          <button className="button" disabled={!data.hasPrevious} onClick={() => update({ page: String(page - 1) })}>‹ Önceki</button>
+          <button className="button" disabled={!data.hasPreviousPage} onClick={() => update({ page: String(page - 1) })}>‹ Önceki</button>
           <span>Sayfa {number(page)} / {number(data.totalPages)}</span>
-          <button className="button" disabled={!data.hasNext} onClick={() => update({ page: String(page + 1) })}>Sonraki ›</button>
+          <button className="button" disabled={!data.hasNextPage} onClick={() => update({ page: String(page + 1) })}>Sonraki ›</button>
         </nav>
       )}
     </section>

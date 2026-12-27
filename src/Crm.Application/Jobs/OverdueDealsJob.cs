@@ -1,4 +1,5 @@
 using Crm.Application.Common.Abstractions;
+using Crm.Application.Common.Time;
 using Crm.Application.Notifications;
 using Crm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ public sealed class OverdueDealsJob(
 {
     public async Task RunAsync(CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Istanbul).DateTime);
+        var today = BusinessTime.Today(clock);
 
         var cleared = await db.Deals
             .Where(d => d.IsOverdue && (d.Stage == DealStage.Won || d.Stage == DealStage.Lost
@@ -36,6 +37,4 @@ public sealed class OverdueDealsJob(
 
         logger.LogInformation("Gecikmiş fırsatlar: {Marked} yeni işaretlendi, {Cleared} işaret kaldırıldı", marked, cleared);
     }
-
-    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 }
